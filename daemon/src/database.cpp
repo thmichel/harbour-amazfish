@@ -296,6 +296,38 @@ bool Database::storeActivitySummary(ActivitySummary& summary)
     return true;
 }
 
+bool Database::deleteActivitySummaryByName(const QString& name)
+{
+    QSqlDatabase db = QSqlDatabase::database();
+    if (!db.isOpen()) {
+        qWarning() << Q_FUNC_INFO << "Database not connected";
+        return false;
+    }
+
+    db.transaction();
+    QSqlQuery query;
+    query.prepare("DELETE FROM sports_meta WHERE sport_id IN (SELECT id FROM sports_data WHERE name = ?)");
+    query.addBindValue(name);
+    if (!query.exec()) {
+        qWarning() << Q_FUNC_INFO << "Error deleting meta records:" << query.lastError().text();
+        db.rollback();
+        return false;
+    }
+    query.prepare("DELETE FROM sports_data WHERE name = ?");
+    query.addBindValue(name);
+    if (!query.exec()) {
+        qWarning() << Q_FUNC_INFO << "Error deleting the activity:" << query.lastError().text();
+        db.rollback();
+        return false;
+    }
+    if (!db.commit()) {
+        qWarning() << Q_FUNC_INFO << "Cannot delete the activity:" << db.lastError().text();
+        return false;
+    }
+    // No matching row is not an error.
+    return true;
+}
+
 bool Database::storeHrvRecords(const QVector<HrvRecord>& records)
 {
     QSqlDatabase db = QSqlDatabase::database();

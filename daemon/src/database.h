@@ -87,6 +87,9 @@ QVariant lastInfoValue(int key);
 // Saves the workout and its metadata in one transaction and sets the id of the summary.
 bool storeActivitySummary(ActivitySummary& summary);
 
+// Deletes the stored workout with this name and its metadata. No matching row is not an error.
+bool deleteActivitySummaryByName(const QString& name);
+
 // Return false when the database is not open, a record cannot be saved, or the commit fails.
 bool storeHrvRecords(const QVector<HrvRecord>& records);
 bool storeSpo2Records(const QVector<Spo2Record>& records);

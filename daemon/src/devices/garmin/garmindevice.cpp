@@ -15,6 +15,7 @@
 #include <QStringList>
 
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QStandardPaths>
 #include <QTextStream>
@@ -352,15 +353,29 @@ void GarminDevice::onActivityFileParsed(const QString& activityId, const QVector
         return;
     }
 
+    if (saveActivityMessages(messages)) {
+        AmazfishConfig::instance()->setValue("device/lastsportsyncid", activityId);
+    }
+}
+
+bool GarminDevice::saveActivityMessages(const QVector<GarminFitMessage>& messages)
+{
     ActivitySummary summary;
     if (!buildGarminFitSummary(messages, summary)) {
         qDebug() << Q_FUNC_INFO << "Garmin: no session in the activity file, not saving";
-        return;
+        return false;
     }
 
     auto config = AmazfishConfig::instance();
     summary.setProfileId(qHash(config->profileName()));
     summary.setDeviceId(qHash(config->pairedAddress()));
+
+    // A rescan replaces the row for the same activity, because the new parse
+    // may know more than the old one. The name is derived from the file
+    // contents, so it identifies the activity across rescans.
+    if (!Database::deleteActivitySummaryByName(summary.name())) {
+        qWarning() << Q_FUNC_INFO << "Garmin: cannot delete the stored row for" << summary.name();
+    }
 
     QDir laufhelden(QDir::homePath() + "/Laufhelden/");
     const QString gpxDir = laufhelden.exists() ? laufhelden.absolutePath()
@@ -376,11 +391,51 @@ void GarminDevice::onActivityFileParsed(const QString& activityId, const QVector
     }
 
     if (Database::storeActivitySummary(summary)) {
-        AmazfishConfig::instance()->setValue("device/lastsportsyncid", activityId);
         qDebug() << Q_FUNC_INFO << "Garmin: saved activity" << summary.name();
-    } else {
-        qDebug() << Q_FUNC_INFO << "Garmin: could not save activity" << summary.name();
+        return true;
     }
+    qDebug() << Q_FUNC_INFO << "Garmin: could not save activity" << summary.name();
+    return false;
+}
+
+void GarminDevice::rescanActivityFiles()
+{
+    if (!mCommunicator) {
+        qDebug() << Q_FUNC_INFO << "Garmin: no communicator, nothing to rescan";
+        return;
+    }
+
+    const QString dir = mCommunicator->garminFileDir();
+    if (dir.isEmpty()) {
+        return;
+    }
+
+    int scanned = 0;
+    int saved = 0;
+    QDirIterator it(dir, QStringList() << QStringLiteral("*.fit"), QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        it.next();
+        QFile file(it.filePath());
+        if (!file.open(QIODevice::ReadOnly)) {
+            qDebug() << Q_FUNC_INFO << "Garmin: cannot read" << it.filePath();
+            continue;
+        }
+        const QByteArray bytes = file.readAll();
+        file.close();
+
+        QString error;
+        QVector<GarminFitMessage> messages;
+        if (!parseGarminFitFile(bytes, messages, error)) {
+            qDebug() << Q_FUNC_INFO << "Garmin: cannot parse" << it.filePath() << error;
+            continue;
+        }
+        ++scanned;
+        if (saveActivityMessages(messages)) {
+            ++saved;
+        }
+    }
+    qDebug() << Q_FUNC_INFO << "Garmin: rescanned" << dir << ":" << saved << "of" << scanned << "files saved";
+    emit message(tr("Rescanned activity files: %1 of %2 saved").arg(saved).arg(scanned));
 }
 
 void GarminDevice::refreshInformation()
