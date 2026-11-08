@@ -709,3 +709,75 @@ bool Database::deleteSleepAssessmentRecordsAtTimestamps(const QVector<SleepAsses
     // No matching row is not an error.
     return success;
 }
+
+bool Database::storeMonitorRecords(const QVector<MonitorRecord>& records)
+{
+    QSqlDatabase db = QSqlDatabase::database();
+    if (!db.isOpen()) {
+        qWarning() << Q_FUNC_INFO << "Database not connected";
+        return false;
+    }
+
+    uint userId = qHash(AmazfishConfig::instance()->profileName());
+    uint deviceId = qHash(AmazfishConfig::instance()->pairedAddress());
+
+    bool success = true;
+    db.transaction();
+    QSqlQuery query;
+    for (const MonitorRecord& r : records) {
+        // Another watch can have a sample at the same second, so the lookup also
+        // takes device_id.
+        if (exists(QString("SELECT id FROM mi_band_activity WHERE timestamp=%1 AND device_id=%2")
+                       .arg(r.timestamp.toMSecsSinceEpoch() / 1000)
+                       .arg(deviceId))) {
+            continue;
+        }
+        query.prepare("INSERT INTO mi_band_activity (timestamp, timestamp_dt, device_id, user_id, heartrate, steps) "
+                      "VALUES (?, ?, ?, ?, ?, ?)");
+        query.addBindValue(r.timestamp.toMSecsSinceEpoch() / 1000);
+        query.addBindValue(dateTimeToText(r.timestamp));
+        query.addBindValue(deviceId);
+        query.addBindValue(userId);
+        query.addBindValue(r.heartrate >= 0 ? QVariant(r.heartrate) : QVariant());
+        query.addBindValue(r.steps >= 0 ? QVariant(r.steps) : QVariant());
+        if (!query.exec()) {
+            qWarning() << Q_FUNC_INFO << "Error inserting monitor record" << query.lastError().text();
+            success = false;
+        }
+    }
+    if (!db.commit()) {
+        qWarning() << Q_FUNC_INFO << "Cannot save records:" << db.lastError().text();
+        return false;
+    }
+    return success;
+}
+
+bool Database::deleteMonitorRecordsAtTimestamps(const QVector<MonitorRecord>& records)
+{
+    QSqlDatabase db = QSqlDatabase::database();
+    if (!db.isOpen()) {
+        qWarning() << Q_FUNC_INFO << "Database not connected";
+        return false;
+    }
+
+    uint deviceId = qHash(AmazfishConfig::instance()->pairedAddress());
+
+    bool success = true;
+    db.transaction();
+    QSqlQuery query;
+    for (const MonitorRecord& r : records) {
+        query.prepare("DELETE FROM mi_band_activity WHERE timestamp = ? AND device_id = ?");
+        query.addBindValue(r.timestamp.toMSecsSinceEpoch() / 1000);
+        query.addBindValue(deviceId);
+        if (!query.exec()) {
+            qWarning() << Q_FUNC_INFO << "Error deleting monitor record" << query.lastError().text();
+            success = false;
+        }
+    }
+    if (!db.commit()) {
+        qWarning() << Q_FUNC_INFO << "Cannot delete records:" << db.lastError().text();
+        return false;
+    }
+    // No matching row is not an error.
+    return success;
+}

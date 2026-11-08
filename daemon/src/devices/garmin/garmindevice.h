@@ -4,6 +4,7 @@
 #include "abstractdevice.h"
 #include "services/garmin/communicator_v2.h"
 #include "services/garmin/garminfithrv.h"
+#include "services/garmin/garminfitmonitor.h"
 #include "services/garmin/garminfitreader.h"
 #include "services/garmin/garminfitsleep.h"
 #include "services/garmin/garminnotificationhandler.h"
@@ -69,6 +70,8 @@ private:
                        bool replace = false);
     bool saveHrvMessages(const QVector<GarminFitMessage>& messages, bool replace = false);
     bool saveHrvData(const QVector<GarminHrvSample>& samples, bool replace = false);
+    bool saveMonitorMessages(const QVector<GarminFitMessage>& messages, bool replace = false);
+    bool saveMonitorData(const QVector<GarminMonitorSample>& samples, bool replace = false);
     virtual void refreshInformation() override;
 
     QString mPreferredService;

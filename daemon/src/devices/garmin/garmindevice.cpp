@@ -9,6 +9,7 @@
 #include "activitysummary.h"
 #include "database.h"
 #include "services/garmin/garminfitgpx.h"
+#include "services/garmin/garminfitmonitor.h"
 #include "services/garmin/garminfitsleep.h"
 #include "services/garmin/garminfitsummary.h"
 
@@ -386,6 +387,21 @@ void GarminDevice::onFileParsed(quint8 type, quint8 subType, qint32 stamp, const
         }
         return;
     }
+    if (type == DIR_TYPE_FIT && subType == DIR_SUBTYPE_MONITOR) {
+        QVector<GarminMonitorSample> samples;
+        buildGarminMonitorSamples(messages, samples);
+        if (samples.isEmpty()) {
+            // A file with no heart rate and no step movement: nothing to
+            // store, but the file is done with. Advance the stamp.
+            qDebug() << Q_FUNC_INFO << "Garmin: monitor file has no samples, skipping";
+            AmazfishConfig::instance()->setValue(STAMP_MONITOR, stamp);
+            return;
+        }
+        if (saveMonitorData(samples)) {
+            AmazfishConfig::instance()->setValue(STAMP_MONITOR, stamp);
+        }
+        return;
+    }
     if (saveActivityMessages(messages)) {
         AmazfishConfig::instance()->setValue(STAMP_ACTIVITY, stamp);
     }
@@ -525,6 +541,41 @@ bool GarminDevice::saveHrvData(const QVector<GarminHrvSample>& samples, bool rep
     return true;
 }
 
+bool GarminDevice::saveMonitorMessages(const QVector<GarminFitMessage>& messages, bool replace)
+{
+    QVector<GarminMonitorSample> samples;
+    if (!buildGarminMonitorSamples(messages, samples)) {
+        return false;
+    }
+    return saveMonitorData(samples, replace);
+}
+
+bool GarminDevice::saveMonitorData(const QVector<GarminMonitorSample>& samples, bool replace)
+{
+    if (samples.isEmpty()) {
+        return false;
+    }
+
+    QVector<Database::MonitorRecord> records;
+    for (const GarminMonitorSample& sample : samples) {
+        Database::MonitorRecord record;
+        record.timestamp = sample.timestamp;
+        record.heartrate = sample.heartrate;
+        record.steps = sample.steps;
+        records.append(record);
+    }
+    if (replace && !Database::deleteMonitorRecordsAtTimestamps(records)) {
+        qWarning() << Q_FUNC_INFO << "Garmin: cannot delete stored monitor samples";
+    }
+    if (!Database::storeMonitorRecords(records)) {
+        qDebug() << Q_FUNC_INFO << "Garmin: error saving monitor samples";
+        return false;
+    }
+
+    qDebug() << Q_FUNC_INFO << "Garmin: saved" << samples.size() << "monitor samples";
+    return true;
+}
+
 void GarminDevice::rescanActivityFiles()
 {
     if (!mCommunicator) {
@@ -579,6 +630,8 @@ void GarminDevice::rescanNextFile()
                 } else if (saveSleepMessages(messages, true)) {
                     ++mRescanSaved;
                 } else if (saveHrvMessages(messages, true)) {
+                    ++mRescanSaved;
+                } else if (saveMonitorMessages(messages, true)) {
                     ++mRescanSaved;
                 }
             }
