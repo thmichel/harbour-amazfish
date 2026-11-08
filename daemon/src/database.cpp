@@ -564,3 +564,121 @@ bool Database::storePaiRecords(const QVector<PaiRecord>& records, QDate& lastNew
     }
     return success;
 }
+
+bool Database::storeSleepRecords(const QVector<SleepRecord>& records)
+{
+    QSqlDatabase db = QSqlDatabase::database();
+    if (!db.isOpen()) {
+        qWarning() << Q_FUNC_INFO << "Database not connected";
+        return false;
+    }
+
+    bool success = true;
+    db.transaction();
+    QSqlQuery query;
+    for (const SleepRecord& r : records) {
+        if (exists(QString("SELECT sleep_id FROM sleep WHERE sleep_timestamp=%1").arg(r.timestamp.toMSecsSinceEpoch() / 1000))) {
+            continue;
+        }
+        query.prepare("INSERT INTO sleep (sleep_timestamp, sleep_timestamp_dt, sleep_stage) VALUES (?, ?, ?)");
+        query.addBindValue(r.timestamp.toMSecsSinceEpoch() / 1000);
+        query.addBindValue(dateTimeToText(r.timestamp));
+        query.addBindValue(r.stage);
+        if (!query.exec()) {
+            qWarning() << Q_FUNC_INFO << "Error inserting sleep record" << query.lastError().text();
+            success = false;
+        }
+    }
+    if (!db.commit()) {
+        qWarning() << Q_FUNC_INFO << "Cannot save records:" << db.lastError().text();
+        return false;
+    }
+    return success;
+}
+
+bool Database::storeSleepAssessmentRecords(const QVector<SleepAssessmentRecord>& records)
+{
+    QSqlDatabase db = QSqlDatabase::database();
+    if (!db.isOpen()) {
+        qWarning() << Q_FUNC_INFO << "Database not connected";
+        return false;
+    }
+
+    bool success = true;
+    db.transaction();
+    QSqlQuery query;
+    for (const SleepAssessmentRecord& r : records) {
+        if (exists(QString("SELECT sleep_assessment_id FROM sleep_assessment WHERE sleep_assessment_timestamp=%1")
+                       .arg(r.timestamp.toMSecsSinceEpoch() / 1000))) {
+            continue;
+        }
+        query.prepare("INSERT INTO sleep_assessment (sleep_assessment_timestamp, sleep_assessment_timestamp_dt, "
+                      "sleep_assessment_score) VALUES (?, ?, ?)");
+        query.addBindValue(r.timestamp.toMSecsSinceEpoch() / 1000);
+        query.addBindValue(dateTimeToText(r.timestamp));
+        query.addBindValue(r.score);
+        if (!query.exec()) {
+            qWarning() << Q_FUNC_INFO << "Error inserting sleep assessment record" << query.lastError().text();
+            success = false;
+        }
+    }
+    if (!db.commit()) {
+        qWarning() << Q_FUNC_INFO << "Cannot save records:" << db.lastError().text();
+        return false;
+    }
+    return success;
+}
+
+bool Database::deleteSleepRecordsAtTimestamps(const QVector<SleepRecord>& records)
+{
+    QSqlDatabase db = QSqlDatabase::database();
+    if (!db.isOpen()) {
+        qWarning() << Q_FUNC_INFO << "Database not connected";
+        return false;
+    }
+
+    bool success = true;
+    db.transaction();
+    QSqlQuery query;
+    for (const SleepRecord& r : records) {
+        query.prepare("DELETE FROM sleep WHERE sleep_timestamp = ?");
+        query.addBindValue(r.timestamp.toMSecsSinceEpoch() / 1000);
+        if (!query.exec()) {
+            qWarning() << Q_FUNC_INFO << "Error deleting sleep record" << query.lastError().text();
+            success = false;
+        }
+    }
+    if (!db.commit()) {
+        qWarning() << Q_FUNC_INFO << "Cannot delete records:" << db.lastError().text();
+        return false;
+    }
+    // No matching row is not an error.
+    return success;
+}
+
+bool Database::deleteSleepAssessmentRecordsAtTimestamps(const QVector<SleepAssessmentRecord>& records)
+{
+    QSqlDatabase db = QSqlDatabase::database();
+    if (!db.isOpen()) {
+        qWarning() << Q_FUNC_INFO << "Database not connected";
+        return false;
+    }
+
+    bool success = true;
+    db.transaction();
+    QSqlQuery query;
+    for (const SleepAssessmentRecord& r : records) {
+        query.prepare("DELETE FROM sleep_assessment WHERE sleep_assessment_timestamp = ?");
+        query.addBindValue(r.timestamp.toMSecsSinceEpoch() / 1000);
+        if (!query.exec()) {
+            qWarning() << Q_FUNC_INFO << "Error deleting sleep assessment record" << query.lastError().text();
+            success = false;
+        }
+    }
+    if (!db.commit()) {
+        qWarning() << Q_FUNC_INFO << "Cannot delete records:" << db.lastError().text();
+        return false;
+    }
+    // No matching row is not an error.
+    return success;
+}

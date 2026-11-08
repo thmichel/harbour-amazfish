@@ -61,6 +61,16 @@ struct PaiRecord {
     float total;
 };
 
+struct SleepRecord {
+    QDateTime timestamp;
+    QString stage;
+};
+
+struct SleepAssessmentRecord {
+    QDateTime timestamp;
+    int score;
+};
+
 // Opens the database file, creates it if needed, and creates the tables and indexes that are missing.
 bool open(const QString& fileName);
 
@@ -99,6 +109,12 @@ bool storeTemperatureRecords(const QVector<TemperatureRecord>& records);
 
 // A day that is already saved gets the new values. lastNewDay is the last day that was not saved before.
 bool storePaiRecords(const QVector<PaiRecord>& records, QDate& lastNewDay);
+
+bool storeSleepRecords(const QVector<SleepRecord>& records);
+bool storeSleepAssessmentRecords(const QVector<SleepAssessmentRecord>& records);
+// Deletes rows at the given record timestamps so a later store replaces them.
+bool deleteSleepRecordsAtTimestamps(const QVector<SleepRecord>& records);
+bool deleteSleepAssessmentRecordsAtTimestamps(const QVector<SleepAssessmentRecord>& records);
 }
 
 #endif // DATABASE_H
