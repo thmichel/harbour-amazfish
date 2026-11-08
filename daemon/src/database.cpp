@@ -42,6 +42,13 @@ static bool createSchema()
         "[temperature_location] Text, [temperature_type] Text)",
         "CREATE TABLE IF NOT EXISTS [stress] ([stress_id] INTEGER PRIMARY KEY, [stress_timestamp] Integer, "
         "[stress_timestamp_dt] DateTime, [stress_value] Integer, [stress_type] ShortInteger)",
+        // The FIT sleep_assessment message holds a score set but carries no timestamp, so the
+        // row is stamped with the sleep_start time instead. Only the overall score is kept.
+        "CREATE TABLE IF NOT EXISTS [sleep] ([sleep_id] INTEGER PRIMARY KEY, [sleep_timestamp] Integer, "
+        "[sleep_timestamp_dt] DateTime, [sleep_stage] Text)",
+        "CREATE TABLE IF NOT EXISTS [sleep_assessment] ([sleep_assessment_id] INTEGER PRIMARY KEY, "
+        "[sleep_assessment_timestamp] Integer, [sleep_assessment_timestamp_dt] DateTime, "
+        "[sleep_assessment_score] ShortInteger)",
         // The UI reads time ranges by *_timestamp_dt; the daemon looks up *_timestamp before it inserts a record.
         "CREATE INDEX IF NOT EXISTS idx_info_log_key_timestamp_dt ON info_log (key, timestamp_dt)",
         "CREATE INDEX IF NOT EXISTS idx_sports_meta_sport_id ON sports_meta (sport_id)",
@@ -58,6 +65,8 @@ static bool createSchema()
         "CREATE INDEX IF NOT EXISTS idx_temperature_temperature_timestamp_dt ON temperature (temperature_timestamp_dt)",
         "CREATE INDEX IF NOT EXISTS idx_stress_stress_timestamp ON stress (stress_timestamp)",
         "CREATE INDEX IF NOT EXISTS idx_stress_stress_timestamp_dt ON stress (stress_timestamp_dt)",
+        "CREATE INDEX IF NOT EXISTS idx_sleep_sleep_timestamp ON sleep (sleep_timestamp)",
+        "CREATE INDEX IF NOT EXISTS idx_sleep_assessment_sleep_assessment_timestamp ON sleep_assessment (sleep_assessment_timestamp)",
     };
 
     QSqlDatabase db = QSqlDatabase::database();
