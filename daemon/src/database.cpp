@@ -434,6 +434,33 @@ bool Database::storeSpo2Records(const QVector<Spo2Record>& records)
     return success;
 }
 
+bool Database::deleteSpo2RecordsAtTimestamps(const QVector<Spo2Record>& records)
+{
+    QSqlDatabase db = QSqlDatabase::database();
+    if (!db.isOpen()) {
+        qWarning() << Q_FUNC_INFO << "Database not connected";
+        return false;
+    }
+
+    bool success = true;
+    db.transaction();
+    QSqlQuery query;
+    for (const Spo2Record& r : records) {
+        query.prepare("DELETE FROM spo2 WHERE spo2_timestamp = ?");
+        query.addBindValue(r.timestamp.toMSecsSinceEpoch() / 1000);
+        if (!query.exec()) {
+            qWarning() << Q_FUNC_INFO << "Error deleting spo2 record" << query.lastError().text();
+            success = false;
+        }
+    }
+    if (!db.commit()) {
+        qWarning() << Q_FUNC_INFO << "Cannot delete records:" << db.lastError().text();
+        return false;
+    }
+    // No matching row is not an error.
+    return success;
+}
+
 bool Database::storeSpo2SleepRecords(const QVector<Spo2SleepRecord>& records)
 {
     QSqlDatabase db = QSqlDatabase::database();
@@ -509,6 +536,34 @@ bool Database::storeStressRecords(const QVector<StressRecord>& records)
         qWarning() << Q_FUNC_INFO << "Cannot save records:" << db.lastError().text();
         return false;
     }
+    return success;
+}
+
+bool Database::deleteStressRecordsAtTimestamps(const QVector<StressRecord>& records)
+{
+    QSqlDatabase db = QSqlDatabase::database();
+    if (!db.isOpen()) {
+        qWarning() << Q_FUNC_INFO << "Database not connected";
+        return false;
+    }
+
+    bool success = true;
+    db.transaction();
+    QSqlQuery query;
+    for (const StressRecord& r : records) {
+        query.prepare("DELETE FROM stress WHERE stress_timestamp = ? AND stress_type = ?");
+        query.addBindValue(r.timestamp.toMSecsSinceEpoch() / 1000);
+        query.addBindValue(r.type);
+        if (!query.exec()) {
+            qWarning() << Q_FUNC_INFO << "Error deleting stress record" << query.lastError().text();
+            success = false;
+        }
+    }
+    if (!db.commit()) {
+        qWarning() << Q_FUNC_INFO << "Cannot delete records:" << db.lastError().text();
+        return false;
+    }
+    // No matching row is not an error.
     return success;
 }
 

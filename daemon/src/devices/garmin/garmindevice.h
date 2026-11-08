@@ -10,6 +10,9 @@
 #include "services/garmin/garminnotificationhandler.h"
 #include "services/garmin/protobufhandler.h"
 
+#include "services/garmin/garminfitspo2.h"
+#include "services/garmin/garminfitstress.h"
+
 #include <QObject>
 #include <QSharedPointer>
 
@@ -72,6 +75,8 @@ private:
     bool saveHrvData(const QVector<GarminHrvSample>& samples, bool replace = false);
     bool saveMonitorMessages(const QVector<GarminFitMessage>& messages, bool replace = false);
     bool saveMonitorData(const QVector<GarminMonitorSample>& samples, bool replace = false);
+    bool saveSpo2Data(const QVector<GarminSpo2Sample>& samples, bool replace = false);
+    bool saveStressData(const QVector<GarminStressSample>& samples, bool replace = false);
     virtual void refreshInformation() override;
 
     QString mPreferredService;

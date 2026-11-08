@@ -122,6 +122,8 @@ bool storeSleepAssessmentRecords(const QVector<SleepAssessmentRecord>& records);
 bool storeMonitorRecords(const QVector<MonitorRecord>& records);
 // Deletes rows at the given record timestamps so a later store replaces them.
 bool deleteHrvRecordsAtTimestamps(const QVector<HrvRecord>& records);
+bool deleteSpo2RecordsAtTimestamps(const QVector<Spo2Record>& records);
+bool deleteStressRecordsAtTimestamps(const QVector<StressRecord>& records);
 bool deleteSleepRecordsAtTimestamps(const QVector<SleepRecord>& records);
 bool deleteSleepAssessmentRecordsAtTimestamps(const QVector<SleepAssessmentRecord>& records);
 bool deleteMonitorRecordsAtTimestamps(const QVector<MonitorRecord>& records);

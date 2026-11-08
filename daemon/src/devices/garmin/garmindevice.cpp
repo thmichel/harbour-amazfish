@@ -13,6 +13,8 @@
 #include "services/garmin/garminfitsleep.h"
 #include "services/garmin/garminfitsummary.h"
 
+#include "services/garmin/garminfitspo2.h"
+#include "services/garmin/garminfitstress.h"
 #include <QDomDocument>
 #include <QStringList>
 
@@ -57,6 +59,7 @@ Amazfish::Features GarminDevice::supportedFeatures() const
 Amazfish::DataTypes GarminDevice::supportedDataTypes() const
 {
     return Amazfish::DataType::TYPE_SPO2
+        | Amazfish::DataType::TYPE_STRESS
         | Amazfish::DataType::TYPE_HRV
         | Amazfish::DataType::TYPE_HEART_RATE
         | Amazfish::DataType::TYPE_ACTIVITY
@@ -389,15 +392,31 @@ void GarminDevice::onFileParsed(quint8 type, quint8 subType, qint32 stamp, const
     }
     if (type == DIR_TYPE_FIT && subType == DIR_SUBTYPE_MONITOR) {
         QVector<GarminMonitorSample> samples;
+        QVector<GarminSpo2Sample> spo2Samples;
+        QVector<GarminStressSample> stressSamples;
         buildGarminMonitorSamples(messages, samples);
-        if (samples.isEmpty()) {
-            // A file with no heart rate and no step movement: nothing to
-            // store, but the file is done with. Advance the stamp.
+        buildGarminSpo2Samples(messages, spo2Samples);
+        buildGarminStressSamples(messages, stressSamples);
+        if (samples.isEmpty() && spo2Samples.isEmpty() && stressSamples.isEmpty()) {
+            // No heart rate, no step movement, no blood oxygen and no stress:
+            // nothing to store, but the file is done with. Advance the stamp.
             qDebug() << Q_FUNC_INFO << "Garmin: monitor file has no samples, skipping";
             AmazfishConfig::instance()->setValue(STAMP_MONITOR, stamp);
             return;
         }
-        if (saveMonitorData(samples)) {
+        bool saved = true;
+        if (!samples.isEmpty() && !saveMonitorData(samples)) {
+            saved = false;
+        }
+        if (!spo2Samples.isEmpty() && !saveSpo2Data(spo2Samples)) {
+            saved = false;
+        }
+        if (!stressSamples.isEmpty() && !saveStressData(stressSamples)) {
+            saved = false;
+        }
+        // Move the stamp only when every domain the file offered is stored.
+        // Otherwise the file is fetched again and the rest can still arrive.
+        if (saved) {
             AmazfishConfig::instance()->setValue(STAMP_MONITOR, stamp);
         }
         return;
@@ -547,7 +566,18 @@ bool GarminDevice::saveMonitorMessages(const QVector<GarminFitMessage>& messages
     if (!buildGarminMonitorSamples(messages, samples)) {
         return false;
     }
-    return saveMonitorData(samples, replace);
+    bool saved = !samples.isEmpty() && saveMonitorData(samples, replace);
+
+    QVector<GarminSpo2Sample> spo2Samples;
+    if (buildGarminSpo2Samples(messages, spo2Samples)) {
+        saved = saveSpo2Data(spo2Samples, replace) || saved;
+    }
+
+    QVector<GarminStressSample> stressSamples;
+    if (buildGarminStressSamples(messages, stressSamples)) {
+        saved = saveStressData(stressSamples, replace) || saved;
+    }
+    return saved;
 }
 
 bool GarminDevice::saveMonitorData(const QVector<GarminMonitorSample>& samples, bool replace)
@@ -573,6 +603,58 @@ bool GarminDevice::saveMonitorData(const QVector<GarminMonitorSample>& samples, 
     }
 
     qDebug() << Q_FUNC_INFO << "Garmin: saved" << samples.size() << "monitor samples";
+    return true;
+}
+
+bool GarminDevice::saveSpo2Data(const QVector<GarminSpo2Sample>& samples, bool replace)
+{
+    if (samples.isEmpty()) {
+        return false;
+    }
+
+    QVector<Database::Spo2Record> records;
+    for (const GarminSpo2Sample& sample : samples) {
+        Database::Spo2Record record;
+        record.timestamp = sample.timestamp;
+        record.automatic = sample.automatic;
+        record.value = sample.value;
+        records.append(record);
+    }
+    if (replace && !Database::deleteSpo2RecordsAtTimestamps(records)) {
+        qWarning() << Q_FUNC_INFO << "Garmin: cannot delete stored spo2 readings";
+    }
+    if (!Database::storeSpo2Records(records)) {
+        qDebug() << Q_FUNC_INFO << "Garmin: error saving spo2 readings";
+        return false;
+    }
+
+    qDebug() << Q_FUNC_INFO << "Garmin: saved" << samples.size() << "spo2 readings";
+    return true;
+}
+
+bool GarminDevice::saveStressData(const QVector<GarminStressSample>& samples, bool replace)
+{
+    if (samples.isEmpty()) {
+        return false;
+    }
+
+    QVector<Database::StressRecord> records;
+    for (const GarminStressSample& sample : samples) {
+        Database::StressRecord record;
+        record.timestamp = sample.timestamp;
+        record.value = sample.value;
+        record.type = 1; // stress_type 1: automatic, what StressAuto filters for
+        records.append(record);
+    }
+    if (replace && !Database::deleteStressRecordsAtTimestamps(records)) {
+        qWarning() << Q_FUNC_INFO << "Garmin: cannot delete stored stress readings";
+    }
+    if (!Database::storeStressRecords(records)) {
+        qDebug() << Q_FUNC_INFO << "Garmin: error saving stress readings";
+        return false;
+    }
+
+    qDebug() << Q_FUNC_INFO << "Garmin: saved" << samples.size() << "stress readings";
     return true;
 }
 
