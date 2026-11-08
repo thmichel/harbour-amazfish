@@ -44,7 +44,8 @@ QtObject {
     // navigation items, secondary
     property color themeSecondaryColor: Qt.darker(Kirigami.Theme.highlightColor, 2.5)
     // descriptive items, secondary
-    property color themeSecondaryHighlightColor: Qt.darker(Kirigami.Theme.highlightColor, 1.5)
+    property color themeSecondaryHighlightColor: Kirigami.Theme.disabledTextColor
+    property color themeTertiaryHighlightColor: Kirigami.Theme.highlightColor
 
     // button sizes
     property real themeButtonWidthLarge: 256

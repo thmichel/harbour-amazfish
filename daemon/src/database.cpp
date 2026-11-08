@@ -372,6 +372,33 @@ bool Database::storeHrvRecords(const QVector<HrvRecord>& records)
     return success;
 }
 
+bool Database::deleteHrvRecordsAtTimestamps(const QVector<HrvRecord>& records)
+{
+    QSqlDatabase db = QSqlDatabase::database();
+    if (!db.isOpen()) {
+        qWarning() << Q_FUNC_INFO << "Database not connected";
+        return false;
+    }
+
+    bool success = true;
+    db.transaction();
+    QSqlQuery query;
+    for (const HrvRecord& r : records) {
+        query.prepare("DELETE FROM hrv WHERE hrv_timestamp = ?");
+        query.addBindValue(r.timestamp.toMSecsSinceEpoch() / 1000);
+        if (!query.exec()) {
+            qWarning() << Q_FUNC_INFO << "Error deleting hrv record" << query.lastError().text();
+            success = false;
+        }
+    }
+    if (!db.commit()) {
+        qWarning() << Q_FUNC_INFO << "Cannot delete records:" << db.lastError().text();
+        return false;
+    }
+    // No matching row is not an error.
+    return success;
+}
+
 bool Database::storeSpo2Records(const QVector<Spo2Record>& records)
 {
     QSqlDatabase db = QSqlDatabase::database();

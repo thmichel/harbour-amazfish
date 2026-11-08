@@ -371,6 +371,21 @@ void GarminDevice::onFileParsed(quint8 type, quint8 subType, qint32 stamp, const
         }
         return;
     }
+    if (type == DIR_TYPE_FIT && subType == DIR_SUBTYPE_HRV) {
+        QVector<GarminHrvSample> samples;
+        buildGarminHrvSamples(messages, samples);
+        if (samples.isEmpty()) {
+            // A file with no 5 minute values: nothing to store, but the file
+            // is done with. Advance the stamp so it is not fetched again.
+            qDebug() << Q_FUNC_INFO << "Garmin: hrv file has no values, skipping";
+            AmazfishConfig::instance()->setValue(STAMP_HRV, stamp);
+            return;
+        }
+        if (saveHrvData(samples)) {
+            AmazfishConfig::instance()->setValue(STAMP_HRV, stamp);
+        }
+        return;
+    }
     if (saveActivityMessages(messages)) {
         AmazfishConfig::instance()->setValue(STAMP_ACTIVITY, stamp);
     }
@@ -476,6 +491,40 @@ bool GarminDevice::saveSleepData(const QVector<GarminSleepSample>& samples, cons
     return true;
 }
 
+bool GarminDevice::saveHrvMessages(const QVector<GarminFitMessage>& messages, bool replace)
+{
+    QVector<GarminHrvSample> samples;
+    if (!buildGarminHrvSamples(messages, samples)) {
+        return false;
+    }
+    return saveHrvData(samples, replace);
+}
+
+bool GarminDevice::saveHrvData(const QVector<GarminHrvSample>& samples, bool replace)
+{
+    if (samples.isEmpty()) {
+        return false;
+    }
+
+    QVector<Database::HrvRecord> records;
+    for (const GarminHrvSample& sample : samples) {
+        Database::HrvRecord record;
+        record.timestamp = sample.timestamp;
+        record.value = sample.valueMs;
+        records.append(record);
+    }
+    if (replace && !Database::deleteHrvRecordsAtTimestamps(records)) {
+        qWarning() << Q_FUNC_INFO << "Garmin: cannot delete stored hrv values";
+    }
+    if (!Database::storeHrvRecords(records)) {
+        qDebug() << Q_FUNC_INFO << "Garmin: error saving hrv values";
+        return false;
+    }
+
+    qDebug() << Q_FUNC_INFO << "Garmin: saved" << samples.size() << "hrv values";
+    return true;
+}
+
 void GarminDevice::rescanActivityFiles()
 {
     if (!mCommunicator) {
@@ -524,10 +573,12 @@ void GarminDevice::rescanNextFile()
                 qDebug() << Q_FUNC_INFO << "Garmin: cannot parse" << path << error;
             } else {
                 ++mRescanScanned;
-                // Sleep files hold no session, so the activity save refuses them.
+                // Sleep and HRV files hold no session, so the activity save refuses them.
                 if (saveActivityMessages(messages)) {
                     ++mRescanSaved;
                 } else if (saveSleepMessages(messages, true)) {
+                    ++mRescanSaved;
+                } else if (saveHrvMessages(messages, true)) {
                     ++mRescanSaved;
                 }
             }
