@@ -42,6 +42,8 @@ static bool createSchema()
         "[temperature_location] Text, [temperature_type] Text)",
         "CREATE TABLE IF NOT EXISTS [stress] ([stress_id] INTEGER PRIMARY KEY, [stress_timestamp] Integer, "
         "[stress_timestamp_dt] DateTime, [stress_value] Integer, [stress_type] ShortInteger)",
+        "CREATE TABLE IF NOT EXISTS [vo2max] ([vo2max_id] INTEGER PRIMARY KEY, [vo2max_timestamp] Integer, "
+        "[vo2max_timestamp_dt] DateTime, [vo2max_value] Float)",
         // The FIT sleep_assessment message holds a score set but carries no timestamp, so the
         // row is stamped with the sleep_start time instead. Only the overall score is kept.
         "CREATE TABLE IF NOT EXISTS [sleep] ([sleep_id] INTEGER PRIMARY KEY, [sleep_timestamp] Integer, "
@@ -65,6 +67,7 @@ static bool createSchema()
         "CREATE INDEX IF NOT EXISTS idx_temperature_temperature_timestamp_dt ON temperature (temperature_timestamp_dt)",
         "CREATE INDEX IF NOT EXISTS idx_stress_stress_timestamp ON stress (stress_timestamp)",
         "CREATE INDEX IF NOT EXISTS idx_stress_stress_timestamp_dt ON stress (stress_timestamp_dt)",
+        "CREATE INDEX IF NOT EXISTS idx_vo2max_vo2max_timestamp ON vo2max (vo2max_timestamp)",
         "CREATE INDEX IF NOT EXISTS idx_sleep_sleep_timestamp ON sleep (sleep_timestamp)",
         "CREATE INDEX IF NOT EXISTS idx_sleep_assessment_sleep_assessment_timestamp ON sleep_assessment (sleep_assessment_timestamp)",
     };
