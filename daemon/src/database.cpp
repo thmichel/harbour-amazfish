@@ -839,3 +839,61 @@ bool Database::deleteMonitorRecordsAtTimestamps(const QVector<MonitorRecord>& re
     // No matching row is not an error.
     return success;
 }
+
+bool Database::storeVo2maxRecords(const QVector<Vo2maxRecord>& records)
+{
+    QSqlDatabase db = QSqlDatabase::database();
+    if (!db.isOpen()) {
+        qWarning() << Q_FUNC_INFO << "Database not connected";
+        return false;
+    }
+
+    bool success = true;
+    db.transaction();
+    QSqlQuery query;
+    for (const Vo2maxRecord& r : records) {
+        if (exists(QString("SELECT vo2max_id FROM vo2max WHERE vo2max_timestamp=%1").arg(r.timestamp.toMSecsSinceEpoch() / 1000))) {
+            continue;
+        }
+        query.prepare("INSERT INTO vo2max (vo2max_timestamp, vo2max_timestamp_dt, vo2max_value) VALUES (?, ?, ?)");
+        query.addBindValue(r.timestamp.toMSecsSinceEpoch() / 1000);
+        query.addBindValue(dateTimeToText(r.timestamp));
+        query.addBindValue(r.value);
+        if (!query.exec()) {
+            qWarning() << Q_FUNC_INFO << "Error inserting vo2max record" << query.lastError().text();
+            success = false;
+        }
+    }
+    if (!db.commit()) {
+        qWarning() << Q_FUNC_INFO << "Cannot save records:" << db.lastError().text();
+        return false;
+    }
+    return success;
+}
+
+bool Database::deleteVo2maxRecordsAtTimestamps(const QVector<Vo2maxRecord>& records)
+{
+    QSqlDatabase db = QSqlDatabase::database();
+    if (!db.isOpen()) {
+        qWarning() << Q_FUNC_INFO << "Database not connected";
+        return false;
+    }
+
+    bool success = true;
+    db.transaction();
+    QSqlQuery query;
+    for (const Vo2maxRecord& r : records) {
+        query.prepare("DELETE FROM vo2max WHERE vo2max_timestamp = ?");
+        query.addBindValue(r.timestamp.toMSecsSinceEpoch() / 1000);
+        if (!query.exec()) {
+            qWarning() << Q_FUNC_INFO << "Error deleting vo2max record" << query.lastError().text();
+            success = false;
+        }
+    }
+    if (!db.commit()) {
+        qWarning() << Q_FUNC_INFO << "Cannot delete records:" << db.lastError().text();
+        return false;
+    }
+    // No matching row is not an error.
+    return success;
+}

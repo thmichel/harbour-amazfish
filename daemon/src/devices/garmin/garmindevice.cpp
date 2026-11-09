@@ -13,6 +13,7 @@
 #include "services/garmin/garminfitsleep.h"
 #include "services/garmin/garminfitsummary.h"
 
+#include "services/garmin/garminfitmetrics.h"
 #include "services/garmin/garminfitspo2.h"
 #include "services/garmin/garminfitstress.h"
 #include <QDomDocument>
@@ -60,6 +61,7 @@ Amazfish::DataTypes GarminDevice::supportedDataTypes() const
 {
     return Amazfish::DataType::TYPE_SPO2
         | Amazfish::DataType::TYPE_STRESS
+        | Amazfish::DataType::TYPE_VO2MAX
         | Amazfish::DataType::TYPE_HRV
         | Amazfish::DataType::TYPE_HEART_RATE
         | Amazfish::DataType::TYPE_ACTIVITY
@@ -421,6 +423,22 @@ void GarminDevice::onFileParsed(quint8 type, quint8 subType, qint32 stamp, const
         }
         return;
     }
+    if (type == DIR_TYPE_FIT && subType == DIR_SUBTYPE_METRICS) {
+        QVector<GarminVo2maxSample> samples;
+        buildGarminVo2maxSamples(messages, samples);
+        if (samples.isEmpty()) {
+            // Most metrics files hold other metrics and no VO2max reading.
+            // Nothing to store, but the file is done with. Advance the stamp
+            // so it is not fetched again.
+            qDebug() << Q_FUNC_INFO << "Garmin: metrics file has no vo2max reading, skipping";
+            AmazfishConfig::instance()->setValue(STAMP_METRICS, stamp);
+            return;
+        }
+        if (saveVo2maxData(samples)) {
+            AmazfishConfig::instance()->setValue(STAMP_METRICS, stamp);
+        }
+        return;
+    }
     if (saveActivityMessages(messages)) {
         AmazfishConfig::instance()->setValue(STAMP_ACTIVITY, stamp);
     }
@@ -658,6 +676,40 @@ bool GarminDevice::saveStressData(const QVector<GarminStressSample>& samples, bo
     return true;
 }
 
+bool GarminDevice::saveMetricsMessages(const QVector<GarminFitMessage>& messages, bool replace)
+{
+    QVector<GarminVo2maxSample> samples;
+    if (!buildGarminVo2maxSamples(messages, samples)) {
+        return false;
+    }
+    return !samples.isEmpty() && saveVo2maxData(samples, replace);
+}
+
+bool GarminDevice::saveVo2maxData(const QVector<GarminVo2maxSample>& samples, bool replace)
+{
+    if (samples.isEmpty()) {
+        return false;
+    }
+
+    QVector<Database::Vo2maxRecord> records;
+    for (const GarminVo2maxSample& sample : samples) {
+        Database::Vo2maxRecord record;
+        record.timestamp = sample.timestamp;
+        record.value = sample.value;
+        records.append(record);
+    }
+    if (replace && !Database::deleteVo2maxRecordsAtTimestamps(records)) {
+        qWarning() << Q_FUNC_INFO << "Garmin: cannot delete stored vo2max readings";
+    }
+    if (!Database::storeVo2maxRecords(records)) {
+        qDebug() << Q_FUNC_INFO << "Garmin: error saving vo2max readings";
+        return false;
+    }
+
+    qDebug() << Q_FUNC_INFO << "Garmin: saved" << samples.size() << "vo2max readings";
+    return true;
+}
+
 void GarminDevice::rescanActivityFiles()
 {
     if (!mCommunicator) {
@@ -714,6 +766,8 @@ void GarminDevice::rescanNextFile()
                 } else if (saveHrvMessages(messages, true)) {
                     ++mRescanSaved;
                 } else if (saveMonitorMessages(messages, true)) {
+                    ++mRescanSaved;
+                } else if (saveMetricsMessages(messages, true)) {
                     ++mRescanSaved;
                 }
             }

@@ -10,6 +10,7 @@
 #include "services/garmin/garminnotificationhandler.h"
 #include "services/garmin/protobufhandler.h"
 
+#include "services/garmin/garminfitmetrics.h"
 #include "services/garmin/garminfitspo2.h"
 #include "services/garmin/garminfitstress.h"
 
@@ -66,17 +67,9 @@ private:
     void onFileParsed(quint8 type, quint8 subType, qint32 stamp, const QVector<GarminFitMessage>& messages);
     bool saveActivityMessages(const QVector<GarminFitMessage>& messages);
     void rescanNextFile();
-    // The rescan path passes replace=true. It re-parses files that were saved
-    // before, so rows with the same timestamps are deleted first.
-    bool saveSleepMessages(const QVector<GarminFitMessage>& messages, bool replace = false);
-    bool saveSleepData(const QVector<GarminSleepSample>& samples, const QDateTime& assessmentStart, int score,
-                       bool replace = false);
-    bool saveHrvMessages(const QVector<GarminFitMessage>& messages, bool replace = false);
-    bool saveHrvData(const QVector<GarminHrvSample>& samples, bool replace = false);
-    bool saveMonitorMessages(const QVector<GarminFitMessage>& messages, bool replace = false);
-    bool saveMonitorData(const QVector<GarminMonitorSample>& samples, bool replace = false);
-    bool saveSpo2Data(const QVector<GarminSpo2Sample>& samples, bool replace = false);
     bool saveStressData(const QVector<GarminStressSample>& samples, bool replace = false);
+    bool saveMetricsMessages(const QVector<GarminFitMessage>& messages, bool replace = false);
+    bool saveVo2maxData(const QVector<GarminVo2maxSample>& samples, bool replace = false);
     virtual void refreshInformation() override;
 
     QString mPreferredService;

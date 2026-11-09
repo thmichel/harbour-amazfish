@@ -47,6 +47,7 @@ const char* STAMP_ACTIVITY = "device/lastactivityfilestamp";
 const char* STAMP_SLEEP = "device/lastsleepfilestamp";
 const char* STAMP_HRV = "device/lasthrvfilestamp";
 const char* STAMP_MONITOR = "device/lastmonitorfilestamp";
+const char* STAMP_METRICS = "device/lastmetricsfilestamp";
 
 // =============================================================================
 // CommunicatorV2
@@ -68,6 +69,7 @@ CommunicatorV2::CommunicatorV2(const QString &path, QObject* parent)
     mFileCategories.append(FileCategory { DIR_TYPE_FIT, DIR_SUBTYPE_SLEEP, "sleep", STAMP_SLEEP, {} });
     mFileCategories.append(FileCategory { DIR_TYPE_FIT, DIR_SUBTYPE_HRV, "hrv", STAMP_HRV, {} });
     mFileCategories.append(FileCategory { DIR_TYPE_FIT, DIR_SUBTYPE_MONITOR, "monitor", STAMP_MONITOR, {} });
+    mFileCategories.append(FileCategory { DIR_TYPE_FIT, DIR_SUBTYPE_METRICS, "metrics", STAMP_METRICS, {} });
 
     onConnectionStateChange(true);
 }
