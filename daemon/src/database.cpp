@@ -45,6 +45,8 @@ static bool createSchema()
         // The UI reads time ranges by *_timestamp_dt; the daemon looks up *_timestamp before it inserts a record.
         "CREATE INDEX IF NOT EXISTS idx_info_log_key_timestamp_dt ON info_log (key, timestamp_dt)",
         "CREATE INDEX IF NOT EXISTS idx_sports_meta_sport_id ON sports_meta (sport_id)",
+        // Garmin activity saving looks up the old row by name before re-inserting it.
+        "CREATE INDEX IF NOT EXISTS idx_sports_data_name ON sports_data (name)",
         "CREATE INDEX IF NOT EXISTS idx_pai_pai_date ON pai (pai_date)",
         "CREATE INDEX IF NOT EXISTS idx_hrv_hrv_timestamp ON hrv (hrv_timestamp)",
         "CREATE INDEX IF NOT EXISTS idx_hrv_hrv_timestamp_dt ON hrv (hrv_timestamp_dt)",
