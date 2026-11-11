@@ -83,6 +83,13 @@ struct Vo2maxRecord {
     double value;
 };
 
+// Calories of one day of the watch. An absent value is -1 and stays NULL in the row.
+struct DailyCaloriesRecord {
+    QDate day;
+    int activeCalories;
+    int restingMetabolicRate;
+};
+
 // Opens the database file, creates it if needed, and creates the tables and indexes that are missing.
 bool open(const QString& fileName);
 
@@ -126,6 +133,8 @@ bool storeSleepRecords(const QVector<SleepRecord>& records);
 bool storeSleepAssessmentRecords(const QVector<SleepAssessmentRecord>& records);
 bool storeMonitorRecords(const QVector<MonitorRecord>& records);
 bool storeVo2maxRecords(const QVector<Vo2maxRecord>& records);
+bool storeDailyCaloriesRecords(const QVector<DailyCaloriesRecord>& records);
+
 // Deletes rows at the given record timestamps so a later store replaces them.
 bool deleteHrvRecordsAtTimestamps(const QVector<HrvRecord>& records);
 bool deleteSpo2RecordsAtTimestamps(const QVector<Spo2Record>& records);

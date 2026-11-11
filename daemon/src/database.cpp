@@ -44,6 +44,10 @@ static bool createSchema()
         "[stress_timestamp_dt] DateTime, [stress_value] Integer, [stress_type] ShortInteger)",
         "CREATE TABLE IF NOT EXISTS [vo2max] ([vo2max_id] INTEGER PRIMARY KEY, [vo2max_timestamp] Integer, "
         "[vo2max_timestamp_dt] DateTime, [vo2max_value] Float)",
+        // One row per day of the watch. Unique so a retry cannot add a
+        // second row for the same day.
+        "CREATE TABLE IF NOT EXISTS [daily_calories] ([daily_calories_id] INTEGER PRIMARY KEY, "
+        "[daily_calories_date] Date UNIQUE, [daily_calories_active] Integer, [daily_calories_rmr] Integer)",
         // The FIT sleep_assessment message holds a score set but carries no timestamp, so the
         // row is stamped with the sleep_start time instead. Only the overall score is kept.
         "CREATE TABLE IF NOT EXISTS [sleep] ([sleep_id] INTEGER PRIMARY KEY, [sleep_timestamp] Integer, "
@@ -68,6 +72,7 @@ static bool createSchema()
         "CREATE INDEX IF NOT EXISTS idx_stress_stress_timestamp ON stress (stress_timestamp)",
         "CREATE INDEX IF NOT EXISTS idx_stress_stress_timestamp_dt ON stress (stress_timestamp_dt)",
         "CREATE INDEX IF NOT EXISTS idx_vo2max_vo2max_timestamp ON vo2max (vo2max_timestamp)",
+        "CREATE INDEX IF NOT EXISTS idx_daily_calories_daily_calories_date ON daily_calories (daily_calories_date)",
         "CREATE INDEX IF NOT EXISTS idx_sleep_sleep_timestamp ON sleep (sleep_timestamp)",
         "CREATE INDEX IF NOT EXISTS idx_sleep_assessment_sleep_assessment_timestamp ON sleep_assessment (sleep_assessment_timestamp)",
     };
@@ -895,5 +900,70 @@ bool Database::deleteVo2maxRecordsAtTimestamps(const QVector<Vo2maxRecord>& reco
         return false;
     }
     // No matching row is not an error.
+    return success;
+}
+
+bool Database::storeDailyCaloriesRecords(const QVector<DailyCaloriesRecord>& records)
+{
+    QSqlDatabase db = QSqlDatabase::database();
+    if (!db.isOpen()) {
+        qWarning() << Q_FUNC_INFO << "Database not connected";
+        return false;
+    }
+
+    bool success = true;
+    db.transaction();
+    QSqlQuery query;
+    for (const DailyCaloriesRecord& r : records) {
+        if (r.activeCalories < 0 && r.restingMetabolicRate < 0) {
+            continue;
+        }
+        const QString day = r.day.toString(Qt::ISODate);
+        if (!exists(QString("SELECT daily_calories_id FROM daily_calories WHERE daily_calories_date='%1'").arg(day))) {
+            // No row for this day yet: create it with the parts this record
+            // carries. The unique date column keeps a retry from adding a
+            // second row.
+            query.prepare("INSERT INTO daily_calories (daily_calories_date, daily_calories_active, "
+                          "daily_calories_rmr) VALUES (?, ?, ?)");
+            query.addBindValue(day);
+            query.addBindValue(r.activeCalories >= 0 ? QVariant(r.activeCalories) : QVariant());
+            query.addBindValue(r.restingMetabolicRate >= 0 ? QVariant(r.restingMetabolicRate) : QVariant());
+            if (!query.exec()) {
+                qWarning() << Q_FUNC_INFO << "Error inserting daily calories row" << query.lastError().text();
+                success = false;
+            }
+            continue;
+        }
+        // Files are cut at sync times, so later files know more of the same
+        // day. The counters only grow: keep the higher value. The IS NULL arm
+        // covers a row created from the basal value alone.
+        if (r.activeCalories >= 0) {
+            query.prepare("UPDATE daily_calories SET daily_calories_active = ? WHERE daily_calories_date = ? "
+                          "AND (daily_calories_active IS NULL OR daily_calories_active < ?)");
+            query.addBindValue(r.activeCalories);
+            query.addBindValue(day);
+            query.addBindValue(r.activeCalories);
+            if (!query.exec()) {
+                qWarning() << Q_FUNC_INFO << "Error updating active calories for" << r.day << query.lastError().text();
+                success = false;
+            }
+        }
+        // The basal value only changes with the user profile: the newest record
+        // wins.
+        if (r.restingMetabolicRate >= 0) {
+            query.prepare("UPDATE daily_calories SET daily_calories_rmr = ? WHERE daily_calories_date = ?");
+            query.addBindValue(r.restingMetabolicRate);
+            query.addBindValue(day);
+            if (!query.exec()) {
+                qWarning() << Q_FUNC_INFO << "Error updating resting metabolic rate for" << r.day
+                           << query.lastError().text();
+                success = false;
+            }
+        }
+    }
+    if (!db.commit()) {
+        qWarning() << Q_FUNC_INFO << "Cannot save records:" << db.lastError().text();
+        return false;
+    }
     return success;
 }

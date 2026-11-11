@@ -408,12 +408,15 @@ void GarminDevice::onFileParsed(quint8 type, quint8 subType, qint32 stamp, const
         QVector<GarminMonitorSample> samples;
         QVector<GarminSpo2Sample> spo2Samples;
         QVector<GarminStressSample> stressSamples;
+        QVector<GarminDailyCaloriesSample> caloriesSamples;
         buildGarminMonitorSamples(messages, samples);
         buildGarminSpo2Samples(messages, spo2Samples);
         buildGarminStressSamples(messages, stressSamples);
-        if (samples.isEmpty() && spo2Samples.isEmpty() && stressSamples.isEmpty()) {
-            // No heart rate, no step movement, no blood oxygen and no stress:
-            // nothing to store, but the file is done with. Advance the stamp.
+        buildGarminDailyCaloriesSamples(messages, caloriesSamples);
+        if (samples.isEmpty() && spo2Samples.isEmpty() && stressSamples.isEmpty() && caloriesSamples.isEmpty()) {
+            // No heart rate, no step movement, no blood oxygen, no stress and
+            // no calories: nothing to store, but the file is done with.
+            // Advance the stamp.
             qDebug() << Q_FUNC_INFO << "Garmin: monitor file has no samples, skipping";
             AmazfishConfig::instance()->setValue(STAMP_MONITOR, stamp);
             return;
@@ -426,6 +429,9 @@ void GarminDevice::onFileParsed(quint8 type, quint8 subType, qint32 stamp, const
             saved = false;
         }
         if (!stressSamples.isEmpty() && !saveStressData(stressSamples)) {
+            saved = false;
+        }
+        if (!caloriesSamples.isEmpty() && !saveDailyCaloriesData(caloriesSamples)) {
             saved = false;
         }
         // Move the stamp only when every domain the file offered is stored.
@@ -607,6 +613,11 @@ bool GarminDevice::saveMonitorMessages(const QVector<GarminFitMessage>& messages
     if (buildGarminStressSamples(messages, stressSamples)) {
         saved = saveStressData(stressSamples, replace) || saved;
     }
+
+    QVector<GarminDailyCaloriesSample> caloriesSamples;
+    if (buildGarminDailyCaloriesSamples(messages, caloriesSamples)) {
+        saved = saveDailyCaloriesData(caloriesSamples) || saved;
+    }
     return saved;
 }
 
@@ -685,6 +696,29 @@ bool GarminDevice::saveStressData(const QVector<GarminStressSample>& samples, bo
     }
 
     qDebug() << Q_FUNC_INFO << "Garmin: saved" << samples.size() << "stress readings";
+    return true;
+}
+
+bool GarminDevice::saveDailyCaloriesData(const QVector<GarminDailyCaloriesSample>& samples)
+{
+    if (samples.isEmpty()) {
+        return false;
+    }
+
+    QVector<Database::DailyCaloriesRecord> records;
+    for (const GarminDailyCaloriesSample& sample : samples) {
+        Database::DailyCaloriesRecord record;
+        record.day = sample.day;
+        record.activeCalories = sample.activeCalories;
+        record.restingMetabolicRate = sample.restingMetabolicRate;
+        records.append(record);
+    }
+    if (!Database::storeDailyCaloriesRecords(records)) {
+        qDebug() << Q_FUNC_INFO << "Garmin: error saving daily calories";
+        return false;
+    }
+
+    qDebug() << Q_FUNC_INFO << "Garmin: saved" << samples.size() << "daily calories rows";
     return true;
 }
 
