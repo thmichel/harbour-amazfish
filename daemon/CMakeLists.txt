@@ -146,6 +146,7 @@ set(SOURCES
 ./src/services/garmin/garminauthnegotiationmessage.cpp
 ./src/services/garmin/garmincalendarmessage.cpp
 ./src/services/garmin/garminhttpservicemessage.cpp
+./src/services/garmin/garminagpsfile.cpp
 ./src/services/garmin/garmingfdistatusmessage.cpp
 ./src/services/garmin/garminprotobufmessage.cpp
 ./src/services/garmin/protobufhandler.cpp
@@ -306,6 +307,7 @@ set(HEADERS
 ./src/services/garmin/garminauthnegotiationmessage.h
 ./src/services/garmin/garmincalendarmessage.h
 ./src/services/garmin/garminhttpservicemessage.h
+./src/services/garmin/garminagpsfile.h
 ./src/services/garmin/garmingfdistatusmessage.h
 ./src/services/garmin/garminprotobufmessage.h
 ./src/services/garmin/protobufhandler.h
