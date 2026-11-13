@@ -259,6 +259,23 @@ QVariant DataSource::data(const Type type, const QDate &day)
         } else {
             qWarning() << "Error executing query" << query.lastError().text();
         }
+        // An empty summary range should not hide the last known value. Show
+        // the newest reading before the range instead, so the x axis tells how
+        // old it is. Only vo2max for now: it can go weeks without an update.
+        if (result.isEmpty() && type == DataSource::Vo2maxSummary) {
+            qry = "SELECT date(vo2max_timestamp_dt), max(vo2max_value) FROM vo2max "
+                  "WHERE vo2max_timestamp_dt <= '"
+                + day.toString("yyyy-MM-ddT23:59:59") + "' GROUP BY date(vo2max_timestamp_dt)"
+                                                        " ORDER BY date(vo2max_timestamp_dt) DESC LIMIT 1";
+            qDebug() << qry;
+            QSqlQuery lastQuery;
+            if (lastQuery.exec(qry) && lastQuery.next()) {
+                QVariantMap pt;
+                pt["x"] = lastQuery.value(0).toDateTime().toMSecsSinceEpoch() / 1000;
+                pt["y"] = lastQuery.value(1).toDouble();
+                result.append(pt);
+            }
+        }
     }
     return result;
 }
