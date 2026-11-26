@@ -156,7 +156,8 @@ void GarminFileHandler::onFileTransferDataReceived(const FileTransferDataChunk& 
     if (parseGarminFitFile(mFileBytes, fitMessages, fitError)) {
         logGarminFitSummary(fitMessages, mFileBytes.size());
         emit fileParsed(mRequestedEntry.dataType, mRequestedEntry.subType, mRequestedEntry.timestamp, fitMessages);
-        if (!mDevice->mConfig.keepDataOnDevice()) {
+
+        if (AmazfishConfig::instance()->deviceGarminDeleteDownloads()) {
             if (mCommunicator) mCommunicator->sendMessage("SET FILE FLAG", GfdiMessageGenerator::setFileFlag(mRequestedEntry.fileIndex, FILE_FLAG_ARCHIVE));
         }
     } else {
@@ -179,7 +180,8 @@ QString GarminFileHandler::garminFileDir()
 void GarminFileHandler::openDebugFile(const QString& name)
 {
     mFileTransferPath.clear();
-    if (!mDevice->mConfig.downloadData()) {
+
+    if (!AmazfishConfig::instance()->deviceGarminSaveDownloads()) {
         return;
     }
     const QString dir = garminFileDir();
