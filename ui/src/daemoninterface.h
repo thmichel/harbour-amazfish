@@ -52,6 +52,7 @@ public:
     Q_INVOKABLE void requestScreenshot();
     Q_INVOKABLE QStringList supportedDisplayItems();
     Q_INVOKABLE void immediateAlert(int level);
+    Q_INVOKABLE QVariantMap supportedConfigItems();
 
 public slots:
     void pair(const QString &name, const QString &deviceType, const QString &address);
