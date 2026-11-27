@@ -38,12 +38,45 @@ const char* UUID_CHARACTERISTIC_GARMIN_GFDI_V1_RECEIVE = "6a4ecd28-667b-11e3-949
 
 const char* UUID_SERVICE_GARMIN_ML_GFDI = "6a4e2800-667b-11e3-949a-0800200c9a66";
 
+// Configuration class
+// holds config values for device settings
+GarminDeviceConfig::GarminDeviceConfig() {
+
+}
+
+void GarminDeviceConfig::setPreferReliable(bool reliable) {
+    if (reliable == mPreferReliable.value.toBool()) return;
+    mPreferReliable.value = reliable;
+}
+
+bool GarminDeviceConfig::preferReliable() {
+    return mPreferReliable.value.toBool();
+}
+
+void GarminDeviceConfig::setDownloadData(bool download) {
+    if (download == mDownloadData.value.toBool()) return;
+    mDownloadData.value = download;
+}
+bool GarminDeviceConfig::downloadData() {
+    return mDownloadData.value.toBool();
+}
+void GarminDeviceConfig::setKeepDataOnDevice(bool keepondevice) {
+    if (keepondevice == mKeepDataOnDevice.value.toBool()) return;
+    mKeepDataOnDevice.value = keepDataOnDevice();
+}
+
+bool GarminDeviceConfig::keepDataOnDevice() {
+    return mKeepDataOnDevice.value.toBool();
+}
+
 GarminDevice::GarminDevice(const QString &pairedName, QObject *parent) : AbstractDevice(pairedName, parent)
 {
     qDebug() << Q_FUNC_INFO << pairedName;
     connect(this, &QBLEDevice::propertiesChanged, this, &GarminDevice::onPropertiesChanged, Qt::UniqueConnection);
+    connect(&mConfig, &GarminDeviceConfig::configChanged, this, &GarminDevice::onConfigurationChanged, Qt::UniqueConnection);
     m_pairing= false;
 }
+
 
 Amazfish::Features GarminDevice::supportedFeatures() const
 {
@@ -289,6 +322,7 @@ QBLEService *GarminDevice::drv_createService(const QString &uuid, const QString 
         return nullptr;
     }
 
+    readConfiguration();
     QSharedPointer<CommunicatorV2> com = QSharedPointer<CommunicatorV2>::create(path, this);
     if (com) {
         mCommunicator = com;
@@ -997,6 +1031,23 @@ void GarminDevice::rescanNextFile()
     qDebug() << Q_FUNC_INFO << "Garmin: rescanned" << mRescanTotal << "files:" << mRescanSaved
              << "saved," << mRescanScanned << "parsed";
     emit message(tr("Rescanned activity files: %1 of %2 saved").arg(mRescanSaved).arg(mRescanScanned));
+}
+
+void GarminDevice::readConfiguration() {
+    auto config = AmazfishConfig::instance();
+    QString devName = QFileInfo(devicePath()).fileName(); // not really a File, but quickest way to get the device name part
+    mConfig.setPreferReliable(config->value(devName+"/PreferReliable").toBool());
+    mConfig.setDownloadData(config->value(devName+"/DownloadData").toBool());
+    mConfig.setKeepDataOnDevice(config->value(devName+"/KeepDataOnDevice").toBool());
+}
+
+void GarminDevice::onConfigurationChanged() {
+    // For simplicity, we save all device configurations, not only the changed one
+    auto config = AmazfishConfig::instance();
+    QString devName = QFileInfo(devicePath()).fileName(); // not really a File, but quickest way to get the device name part
+    config->setValue(devName+"/PreferReliable",QVariant(mConfig.preferReliable()));
+    config->setValue(devName+"/DownloadData",QVariant(mConfig.downloadData()));
+    config->setValue(devName+"/KeepDataOnDevice",QVariant(mConfig.keepDataOnDevice()));
 }
 
 void GarminDevice::refreshInformation()
