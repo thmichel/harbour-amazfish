@@ -21,6 +21,34 @@ class NotificationSpec;
 class GarminNotificationHandler;
 class ProtobufHandler;
 
+// Configuration for Garmin devices
+// There is no GUI for setting these values yet, so we will set some sensible defaults
+// These defaults can be overridden in the individual device files.
+
+class GarminDeviceConfig: public QObject {
+
+    Q_OBJECT
+    Q_PROPERTY(bool PREFERRELIABLE READ preferReliable WRITE setPreferReliable);
+    Q_PROPERTY(bool DOWNLOADDATA READ downloadData WRITE setDownloadData);
+    Q_PROPERTY(bool KEEPDATAONDEVICE READ keepDataOnDevice WRITE setKeepDataOnDevice);
+
+    struct configPair {QString name; QVariant value; };
+public:
+    GarminDeviceConfig();
+    void setPreferReliable(bool reliable);
+    bool preferReliable();
+    void setDownloadData(bool download);
+    bool downloadData();
+    void setKeepDataOnDevice(bool keepondevice);
+    bool keepDataOnDevice();
+private:
+    configPair mPreferReliable;
+    configPair mDownloadData;
+    configPair mKeepDataOnDevice;
+signals:
+    void configChanged();
+};
+
 class GarminDevice : public AbstractDevice
 {
     Q_OBJECT
@@ -58,8 +86,9 @@ public:
 
     QString information(Amazfish::Info i) const override;
 
-public slots:
+    GarminDeviceConfig mConfig;
 
+public slots:
     void onPropertiesChanged(QString interface, QVariantMap map, QStringList list);
     void onAnswerCallEvent();
     void onRejectCallEvent();
@@ -67,6 +96,7 @@ public slots:
     void onFindPhoneRequested();
     void onFindPhoneCancelled();
     void onMusicControlCommand(quint8 command);
+    void onConfigurationChanged();
 
 signals:
     void sendAlertToDevice(NotificationSpec &note);
@@ -78,6 +108,7 @@ private:
     void onWeatherRequestReceived();
     void sendWeatherToWatch();
     void rescanNextFile();
+    void readConfiguration();
     virtual void refreshInformation() override;
 
     QString mPreferredService;
