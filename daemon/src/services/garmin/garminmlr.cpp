@@ -203,6 +203,9 @@ void MlrCommunicator::processAck(int reqNum) {
     mRetransmissionTimer->stop();
 
     for (int i = mLastRcvAck; i != reqNum; i = (i + 1) % (MAX_SEQ_NUM + 1)) {
+        if (!mSentFragments[i]) {
+            qDebug() << Q_FUNC_INFO << "Garmin: Attermptin to expire null fragment";
+        }
         mSentFragments[i].reset();
     }
     mLastRcvAck = reqNum;
