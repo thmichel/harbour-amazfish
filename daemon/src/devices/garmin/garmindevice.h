@@ -17,6 +17,8 @@
 #include <QObject>
 #include <QSharedPointer>
 
+
+
 class NotificationSpec;
 class GarminNotificationHandler;
 class ProtobufHandler;
@@ -25,14 +27,11 @@ class ProtobufHandler;
 // There is no GUI for setting these values yet, so we will set some sensible defaults
 // These defaults can be overridden in the individual device files.
 
+
 class GarminDeviceConfig: public QObject {
 
     Q_OBJECT
-    Q_PROPERTY(bool PREFERRELIABLE READ preferReliable WRITE setPreferReliable);
-    Q_PROPERTY(bool DOWNLOADDATA READ downloadData WRITE setDownloadData);
-    Q_PROPERTY(bool KEEPDATAONDEVICE READ keepDataOnDevice WRITE setKeepDataOnDevice);
 
-    struct configPair {QString name; QVariant value; };
 public:
     GarminDeviceConfig();
     void setPreferReliable(bool reliable);
@@ -42,11 +41,9 @@ public:
     void setKeepDataOnDevice(bool keepondevice);
     bool keepDataOnDevice();
 private:
-    configPair mPreferReliable;
-    configPair mDownloadData;
-    configPair mKeepDataOnDevice;
-signals:
-    void configChanged();
+    bool mPreferReliable = false;
+    bool mDownloadData = true;
+    bool mKeepDataOnDevice = true;
 };
 
 class GarminDevice : public AbstractDevice
@@ -58,6 +55,8 @@ public:
 
     Amazfish::Features supportedFeatures() const override;
     Amazfish::DataTypes supportedDataTypes() const override;
+    QVariantMap supportedConfigItems() override;
+    void saveConfigItems(QVariantMap config) override;
     QString deviceType() const override;
     void setPaired() {m_pairing = false;};
     bool isPairing() {return m_pairing;};
@@ -95,7 +94,6 @@ public slots:
     void onFindPhoneRequested();
     void onFindPhoneCancelled();
     void onMusicControlCommand(quint8 command);
-    void onConfigurationChanged();
 
 signals:
     void sendAlertToDevice(NotificationSpec &note);
@@ -109,6 +107,7 @@ private:
 
     void rescanNextFile();
     void readConfiguration();
+    void saveConfiguration();
     virtual void refreshInformation() override;
 
     QString mPreferredService;
