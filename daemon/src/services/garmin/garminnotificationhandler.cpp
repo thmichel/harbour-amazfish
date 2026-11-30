@@ -6,6 +6,10 @@
 #include <optional>
 #include <QThread>
 
+#ifdef MER_EDITION_SAILFISH
+#include "telepathysmssender.h"
+#endif
+
 void GarminNotificationHandler::cleanupOldNotifications()
 {
 
@@ -139,12 +143,39 @@ void GarminNotificationHandler::onNotificationPerformAction(const NotificationCo
                 emit notificationReplyRequested(msg.notificationId, msg.actionString);
                 return;
             case (quint8)NotificationAction::REPLY_INCOMING_CALL:
+                replyIncomingCall(msg);
                 return;
             default:
                 // Unknonw action, ignoring
                 return;
         }
     }
+}
+
+void GarminNotificationHandler::replyIncomingCall(NotificationControlMessage msg)
+{
+    // Replying to incoming calls currently works only on SailfishOS
+#ifdef MER_EDITION_SAILFISH
+    if (m_storedNotifications.contains(msg.notificationId)) {
+        // Messages' sendMessage is refused for untrusted callers. Send over
+        // telepathy-ring instead; the reply still lands in the conversation.
+        QString number = m_storedNotifications[msg.notificationId].phoneNumber;
+        if (!number.isEmpty()) {
+            qDebug() << Q_FUNC_INFO << "replying to incoming call via telepathy to" << number << " Text " << msg.actionString;
+            QPointer<TelepathySmsSender> sender = TelepathySmsSender::send(number, msg.actionString, this);
+            connect(sender.data(), &TelepathySmsSender::failureSignal, this,
+                [this](const QString& number, const QString& error) {
+                NotificationSpec n;
+                n.canReply = false;
+                n.sourceName = tr("Amazfish");
+                n.title = tr("Reply not sent");
+                n.body = tr("Reply could not be sent: %1").arg(error);
+                onNotification(n);
+                });
+        }
+    }
+    emit rejectIncomingCall();
+#endif
 }
 
 void GarminNotificationHandler::replayMissedNotifications()
@@ -170,7 +201,7 @@ void GarminNotificationHandler::setConnected(bool v)
 
 void GarminNotificationHandler::onSetCallState(const CallSpec& call)
 {
-    qDebug() << Q_FUNC_INFO;
+    qDebug() << Q_FUNC_INFO << call.number;
 
     qint32 id;
     if (call.number.isEmpty()) id = qHash(call.number);
@@ -179,9 +210,11 @@ void GarminNotificationHandler::onSetCallState(const CallSpec& call)
     if (call.command == CallCommand::Incoming) {
         NotificationSpec notif =
             NotificationSpec::create(id, NotificationType::GenericPhone)
-            .withTitle(call.name.value_or("Incoming Call"))
-            .withSender(call.sourceName.value_or("Phone"))
-            .withActions(true);
+            .withTitle(call.number)
+            .withBody(call.name.value_or(QObject::tr("Unknown")))
+            .withSender(call.sourceName.value_or(QObject::tr("Phone")))
+            .withActions(true)
+            .withPhoneNumber(call.number);
 
         // add an empty bogus action to toggle the hasActions boolean. The actions are hardcoded on the watch in case of incoming calls.
         // We handle this in the message builder, so not needed for now

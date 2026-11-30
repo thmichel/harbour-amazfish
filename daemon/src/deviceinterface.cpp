@@ -5,6 +5,7 @@
 #include "devicefactory.h"
 #include "amazfishconfig.h"
 #include "transliterator.h"
+#include "garmin/garmindevice.h"
 
 #include <QDir>
 #include <QFile>
@@ -470,13 +471,15 @@ void DeviceInterface::onRingingChanged()
     if (m_voiceCallController.ringing()) {
 
         QString caller = m_voiceCallController.findPersonByNumber(m_voiceCallController.callerId());
-
-        if (AmazfishConfig::instance()->appTransliterate()) {
-            m_device->incomingCall( Transliterator::convert( caller ) );
-        } else {
-            m_device->incomingCall(caller);
-        }
-
+        QString number = m_voiceCallController.callerId();
+        if (AmazfishConfig::instance()->appTransliterate())
+            caller = Transliterator::convert( caller );
+        // Garmin devices can reply to calls by sending a text message hence need special treatment
+        // We need to deliver not only calling name, but also calling number
+        if (m_device->information(Amazfish::Info::INFO_MANUFACTURER)=="Garmin")
+            qobject_cast<GarminDevice*>(m_device)->incomingCall(Transliterator::convert( caller ) , number);
+        else
+            m_device->incomingCall( caller );
     } else {
         m_device->incomingCallEnded();
     }

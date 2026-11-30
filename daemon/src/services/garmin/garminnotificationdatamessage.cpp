@@ -104,8 +104,9 @@ QByteArray encodeNotificationActionsString(NotificationSpec notificationSpec) {
     QByteArray outputStream;
     if (notificationSpec.notificationType == NotificationType::GenericPhone) {
         qDebug() << Q_FUNC_INFO << "Garmin: Building Notification Actions for Phone Call";
-         outputStream.append(char(2)); // Two actions: ommit Reply as it cannot be handled
-         //outputStream.append(encodeNotificationAction(NotificationAction::REPLY_INCOMING_CALL, " ")); //text is not shown on watch
+         outputStream.append(char(3));
+         outputStream.append(encodeNotificationAction(NotificationAction::REPLY_INCOMING_CALL, " ")); //text is not shown on watch
+         //outputStream.append(char(2)); // Two actions: ommit Reply as it cannot be handled
          outputStream.append(encodeNotificationAction(NotificationAction::REJECT_INCOMING_CALL, " ")); //text is not shown on watch
          outputStream.append(encodeNotificationAction(NotificationAction::ACCEPT_INCOMING_CALL, " ")); //text is not shown on watch
          return outputStream;
