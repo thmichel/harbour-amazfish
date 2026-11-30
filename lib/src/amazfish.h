@@ -26,6 +26,7 @@ public:
         FEATURE_SPO2 = 2048,
         FEATURE_AGPS = 4096,
         FEATURE_NOTIFICATIONREPLIES = 8192
+        FEATURE_DEVICESETTINGS = 16384
     };
     Q_ENUM(Feature)
     Q_DECLARE_FLAGS(Features, Feature);
