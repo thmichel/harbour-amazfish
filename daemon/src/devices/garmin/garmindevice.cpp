@@ -187,6 +187,19 @@ void GarminDevice::incomingCall(const QString &caller)
     else qDebug() << Q_FUNC_INFO << "Garmin: No notification handler!";
 }
 
+void GarminDevice::incomingCall(const QString &caller, const QString &number)
+{
+    qDebug() << Q_FUNC_INFO << caller;
+    if (mNotificationHandler)
+    {
+        CallSpec call;
+        call.name = caller;
+        call.number = number;
+        call.command = CallCommand::Incoming;
+        mNotificationHandler->onSetCallState(call);
+    }
+    else qDebug() << Q_FUNC_INFO << "Garmin: No notification handler!";
+}
 void GarminDevice::incomingCallEnded()
 {
     qDebug() << Q_FUNC_INFO;

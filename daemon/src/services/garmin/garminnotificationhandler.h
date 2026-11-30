@@ -223,6 +223,7 @@ public:
     void replayMissedNotifications();
     void setConnected(bool v);
     void onSetCallState(const CallSpec& call);
+    void replyIncomingCall(NotificationControlMessage msg);
 
 private:
 
@@ -250,6 +251,7 @@ signals:
     void acceptIncomingCall();
     void rejectIncomingCall();
     void notificationReplyRequested(qint32 notificationId, const QString& text);
+    void callReplyRequested(qint32 notificationId, const QString& number, const QString& text);
 };
 
 #endif //_GARMINNOTIFICATIONHANDLER_H

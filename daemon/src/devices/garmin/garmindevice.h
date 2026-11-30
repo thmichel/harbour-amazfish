@@ -65,6 +65,7 @@ public:
     void fetchData(Amazfish::DataTypes dataTypes) override;
     void rescanActivityFiles() override;
     void incomingCall(const QString &caller) override;
+    void incomingCall(const QString &caller, const QString &number);
     void incomingCallEnded() override;
     void setMusicStatus(bool playing, const QString& title, const QString& artist, const QString& album, int duration = 0, int position = 0) override;
     bool saveActivityMessages(const QVector<GarminFitMessage>& messages);
