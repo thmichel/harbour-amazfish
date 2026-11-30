@@ -446,40 +446,7 @@ PagePL {
                 DaemonInterfaceInstance.enableFeature(Amazfish.FEATURE_MUSIC_CONTROL);
             }
         }
-        SectionHeaderPL {
-            text: qsTr("Downloaded Data")
-        }
 
-        TextSwitchPL {
-            id: chkGarminSaveDownloads
-            width: parent.width
-            text: qsTr("Save downloaded activity files (Garmin only)")
-
-            Component.onCompleted: {
-                chkGarminSaveDownloads.checked = AmazfishConfig.deviceGarminSaveDownloads;
-            }
-
-            onCheckedChanged: {
-                if (_ready) {
-                    AmazfishConfig.deviceGarminSaveDownloads = checked;
-                }
-            }
-        }
-        TextSwitchPL {
-            id: chkGarminDeleteDownloads
-            width: parent.width
-            text: qsTr("Delete downloaded activity files from the watch (Garmin only)")
-
-            Component.onCompleted: {
-                chkGarminDeleteDownloads.checked = AmazfishConfig.deviceGarminDeleteDownloads;
-            }
-
-            onCheckedChanged: {
-                if (_ready) {
-                    AmazfishConfig.deviceGarminDeleteDownloads = checked;
-                }
-            }
-        }
         Connections {
             target: DaemonInterfaceInstance
             onDownloadProgress: {

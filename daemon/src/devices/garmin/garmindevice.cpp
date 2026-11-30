@@ -87,7 +87,8 @@ Amazfish::Features GarminDevice::supportedFeatures() const
         | Amazfish::Feature::FEATURE_STEPS
         | Amazfish::Feature::FEATURE_ALERT
         | Amazfish::Feature::FEATURE_WEATHER
-        | Amazfish::Feature::FEATURE_AGPS;
+        | Amazfish::Feature::FEATURE_AGPS
+        | Amazfish::Feature::FEATURE_DEVICESETTINGS;
 
     // Sailfish OS posts x-nemo remote actions, so the reply is replayed to
     // the posting app. On Ubuntu Touch the daemon sends SMS replies through
