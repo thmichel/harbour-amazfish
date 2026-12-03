@@ -434,7 +434,8 @@ struct SynchronizationMessage {
         constexpr quint64 ACTIVITIES = 1ull << 5;
         constexpr quint64 ACTIVITY_SUMMARY = 1ull << 21;
         constexpr quint64 SLEEP = 1ull << 26;
-        return (fileTypeBitmask & (WORKOUTS | ACTIVITIES | ACTIVITY_SUMMARY | SLEEP)) != 0;
+        constexpr quint64 METRICS = 1ull << 22;
+        return (fileTypeBitmask & (WORKOUTS | ACTIVITIES | ACTIVITY_SUMMARY | SLEEP | METRICS)) != 0;
     }
 };
 

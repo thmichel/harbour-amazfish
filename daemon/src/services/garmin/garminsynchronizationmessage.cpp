@@ -25,9 +25,6 @@ void GarminSynchronizationMessage::parse(const QByteArray& data)
     SynchronizationMessage msg;
     msg.synchronizationType = syncType;
     msg.fileTypeBitmask = bitmask;
-    if (mCommunicator) {
-        mCommunicator->onSynchronizationReceived(msg);
-    }
     // first need to send synch ack
     qDebug() << Q_FUNC_INFO << "Garmin: Send synchronization ack";
     sendSynchronizationAck();
@@ -36,7 +33,9 @@ void GarminSynchronizationMessage::parse(const QByteArray& data)
         //should proceed
         qDebug() << Q_FUNC_INFO << "Garmin: Synchronization should proceed";
         // Now should send filter message
-        sendFilterMessage(3);
+
+        // 0 = no filter, 1 = default filter, 3 = only pending upload
+        sendFilterMessage(0);
     }
 }
 
@@ -47,8 +46,6 @@ void GarminSynchronizationMessage::sendSynchronizationAck() {
     writeU16le(r, 5037);
     // Status: ACK
     r.append(char(quint8(Status::Ack)));
-
-
     r=wrapInGfdiEnvelope(MessageId::Response,r);
     if(mCommunicator) mCommunicator->sendMessage("SYNCHRONIZATION ACK",r);
 }
@@ -58,8 +55,6 @@ void GarminSynchronizationMessage::sendFilterMessage(quint8 filterType) {
 
     // Filter type
     m.append(char(filterType));
-
-   // Add checksum
     m = wrapInGfdiEnvelope(MessageId::Filter,m);
     if (mCommunicator) mCommunicator->sendMessage("FILTER MESSAGE",m);
 }
