@@ -148,6 +148,12 @@ ListModel {
         pattern: "EPIX.*"
     }
     ListElement {
+        deviceType: "Garmin Fenix 8"
+        icon: "../pics/devices/garminfenix8.png"
+        auth: false
+        pattern: "fenix 8.*"
+    }
+    ListElement {
         deviceType: "Garmin Vivosmart 5"
         icon: "../pics/devices/garminvivosmart5.png"
         auth: false
