@@ -51,6 +51,6 @@ Amazfish::DataTypes Fenix8Device::supportedDataTypes() const
 
 QString Fenix8Device::deviceType() const
 {
-    return "Garmin Epix Pro";
+    return "Garmin Fenix 8";
 }
 
