@@ -535,6 +535,13 @@ void CommunicatorV2::onFileTransferDataReceived(const FileTransferDataChunk& chu
     if (mFileHandler) mFileHandler->onFileTransferDataReceived(chunk);
 }
 
+void CommunicatorV2::sendProtobufRequest(const QString &taskName, const QByteArray &protobuf)
+{
+    QSharedPointer<GarminProtobufMessage> request = mProtobufHandler->prepareProtobufRequest(protobuf);
+    if (request)
+        sendMessage(taskName, request->getOutgoingMessage());
+}
+
 void CommunicatorV2::sendProtobufResponse(const QByteArray& protobufPayload, quint16 requestId)
 {
     QSharedPointer<GarminProtobufMessage> reply = mProtobufHandler->prepareProtobufResponse(protobufPayload, requestId);

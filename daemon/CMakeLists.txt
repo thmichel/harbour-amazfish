@@ -157,6 +157,7 @@ set(SOURCES
 ./src/services/garmin/garminhrvmessage.cpp
 ./src/services/garmin/garminstepsmessage.cpp
 ./src/services/garmin/garminmlr.cpp
+./src/services/garmin/garminrealtimesettings.cpp
 ./src/services/garmin/garminfilehandler.cpp
 ./src/services/garmin/protobuftools.cpp
 ./src/services/pinetimemusicservice.cpp
@@ -329,6 +330,7 @@ set(HEADERS
 ./src/services/garmin/garminhrvmessage.h
 ./src/services/garmin/garminstepsmessage.h
 ./src/services/garmin/garminmlr.h
+./src/services/garmin/garminrealtimesettings.h
 ./src/services/garmin/protobuftools.h
 ./src/services/garmin/garminfilehandler.h
 ./src/services/pinetimemusicservice.h

@@ -129,6 +129,8 @@ public:
     void sendRawBytes(const QString &label, const QByteArray &bytes);
     void processSendQueue();
     bool sendMessage(const QString& taskName, const QByteArray& message);
+    // A protobuf request of our own (Smart message) to the watch.
+    void sendProtobufRequest(const QString& taskName, const QByteArray& protobuf);
     // Wrap a Smart protobuf payload into a ProtobufResponse (chunked when it is
     // bigger than the chunk size; continuation chunks are driven by the watch's
     // protobuf status messages) and queue it for sending.
