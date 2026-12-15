@@ -22,6 +22,7 @@
 #include "garmintypes.h"
 #include "weather/currentweather.h"
 #include "garminfilehandler.h"
+#include "garminrealtimesettings.h"
 
 #include <qbledevice.h>
 #include <qbleservice.h>
@@ -96,10 +97,10 @@ struct CommunicatorState {
 class CommunicatorV2 : public QBLEService {
     Q_OBJECT
 public:
-    static QSharedPointer<CommunicatorV2> create(const QString &path, QObject* parent=nullptr) {
-        return QSharedPointer<CommunicatorV2>(new CommunicatorV2(path,parent));
+    static QSharedPointer<CommunicatorV2> create(const QString &path, QObject* parent = nullptr) {
+        return QSharedPointer<CommunicatorV2>(new CommunicatorV2(path, parent));
     }
-    explicit CommunicatorV2(const QString &path, QObject* parent=nullptr);
+    explicit CommunicatorV2(const QString &path, QObject* parent = nullptr);
 
 
     static const char* BASE_UUID;//                   = "6a4e%1-667b-11e3-949a-0800200c9a66";
@@ -224,8 +225,8 @@ signals:
     void findPhoneRequested();
     void findPhoneCancelled();
     void musicControlCommand(quint8 command);
-
     void gfdiMessageReceived(const QByteArray& gfdiMessage);
+    void gfdiReady();
 
 public slots:
     void characteristicRead(const QString &c, const QByteArray &value);

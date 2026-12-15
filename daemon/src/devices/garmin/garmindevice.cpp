@@ -112,6 +112,89 @@ Amazfish::DataTypes GarminDevice::supportedDataTypes() const
         | Amazfish::DataType::TYPE_SLEEP;
 }
 
+void GarminDevice::applyDeviceSetting(Amazfish::Settings s)
+{
+    qDebug() << Q_FUNC_INFO;
+    if (!mCommunicator || !mRealtimeSettings) return;
+    switch (s) {
+    case Amazfish::Settings::SETTING_USER_PROFILE:
+        applyUserProfileSettings();
+        break;
+    default:
+        emit message(tr("Device does not support this setting"));
+    }
+}
+
+
+void GarminDevice::applyUserProfileSettings()
+{
+    // sets the user profile settings to the values configured in Amazfish
+    // Note that Garmin devices have no way to reliably find a certain realtime setting
+    // So we match on the settings label, which could be ambigious
+
+    qDebug() << Q_FUNC_INFO << "Garmin: Setting User profile config";
+    auto config = AmazfishConfig::instance();
+    auto profileName = config->profileName();
+    auto gender = config->profileGender();
+    auto height = config->profileHeight();
+    auto weight = config->profileWeight();
+    auto dob = config->profileDOB().date();
+    auto wearLocation = config->profileWearLocation();
+    auto wakeOnWrist = config->profileDisplayOnLiftWrist();
+
+    quint32 screenId; quint32 settingsId;
+    if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Gender")) //
+    {
+        qDebug() << Q_FUNC_INFO << "Garmin: Found gender settings screen id " << screenId << " entry " << settingsId;
+        int g;
+        if (gender == AmazfishConfig::ProfileGenderMale)
+            g = 1;
+        else g = 0;
+        QByteArray command = GarminRealtimeSettings::optionChangeRequest(screenId, settingsId, g);
+        mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
+    }
+    if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Height"))
+    {
+        qDebug() << Q_FUNC_INFO << "Garmin: Found height settings screen id " << screenId << " entry " << settingsId;
+        QByteArray command = GarminRealtimeSettings::heightChangeRequest(screenId, settingsId, height);
+        mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
+    }
+    if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Weight"))
+    {
+        qDebug() << Q_FUNC_INFO << "Garmin: Found weight settings screen id " << screenId << " entry " << settingsId;
+        QByteArray command = GarminRealtimeSettings::intChangeRequest(screenId, settingsId, weight);
+        mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
+    }
+    if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Birthdate"))
+    {
+        qDebug() << Q_FUNC_INFO << "Garmin: Found Date of Birth settings screen id " << screenId << " entry " << settingsId;
+        QByteArray command = GarminRealtimeSettings::dateChangeRequest(screenId, settingsId, dob);
+        mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
+    }
+    if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Wrist"))
+    {
+        qDebug() << Q_FUNC_INFO << "Garmin: Found wearing wrist settings screen id " << screenId << " entry " << settingsId;
+        int s;
+        s = (wearLocation == AmazfishConfig::WearLocation::WearLocationLeftWrist) ? 0 : 1;
+        QByteArray command = GarminRealtimeSettings::optionChangeRequest(screenId, settingsId, s);
+        mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
+    }
+    if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Wake On Gesture", "Display"))
+    {
+        // From Fenix 8 generation onwards, this is in the "Display" settings directly
+        qDebug() << Q_FUNC_INFO << "Garmin: Found Wake on wrist settings screen id " << screenId << " entry " << settingsId;
+        QByteArray command = GarminRealtimeSettings::switchChangeRequest(screenId, settingsId, wakeOnWrist);
+        mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
+    }
+    if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Wake On Gesture", "General Use"))
+    {
+        // On older devices, this setting is in a submenu for general use
+        qDebug() << Q_FUNC_INFO << "Garmin: Found Wake on wrist settings screen id " << screenId << " entry " << settingsId;
+        QByteArray command = GarminRealtimeSettings::switchChangeRequest(screenId, settingsId, wakeOnWrist);
+        mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
+    }
+}
+
 QVariantMap GarminDevice::supportedConfigItems()
 {
     QVariantMap config;
@@ -361,7 +444,7 @@ QBLEService *GarminDevice::drv_createService(const QString &uuid, const QString 
         qDebug() << Q_FUNC_INFO << "Garmin: Adding notification handler";
         if (!mNotificationHandler)
             mNotificationHandler = QSharedPointer<GarminNotificationHandler>::create(mCommunicator);
-       connect(com.data(), &CommunicatorV2::NotificationDataRequested, mNotificationHandler.data(), &GarminNotificationHandler::onNotificationDataRequested);
+        connect(com.data(), &CommunicatorV2::NotificationDataRequested, mNotificationHandler.data(), &GarminNotificationHandler::onNotificationDataRequested);
         connect(com.data(), &CommunicatorV2::NotificationPerformAction, mNotificationHandler.data(), &GarminNotificationHandler::onNotificationPerformAction);
         connect(mNotificationHandler.data(), &GarminNotificationHandler::acceptIncomingCall, this, &GarminDevice::onAnswerCallEvent);
         connect(mNotificationHandler.data(), &GarminNotificationHandler::rejectIncomingCall, this, &GarminDevice::onRejectCallEvent);
@@ -370,6 +453,11 @@ QBLEService *GarminDevice::drv_createService(const QString &uuid, const QString 
         connect(com.data(), &CommunicatorV2::findPhoneRequested, this, &GarminDevice::onFindPhoneRequested, Qt::UniqueConnection);
         connect(com.data(), &CommunicatorV2::findPhoneCancelled, this, &GarminDevice::onFindPhoneCancelled, Qt::UniqueConnection);
         connect(com.data(), &CommunicatorV2::musicControlCommand, this, &GarminDevice::onMusicControlCommand, Qt::UniqueConnection);
+        connect(com.data(), &CommunicatorV2::gfdiReady, this, &GarminDevice::onGfdiReady, Qt::UniqueConnection);
+        if (!mRealtimeSettings)
+        {
+            mRealtimeSettings = QSharedPointer<GarminRealtimeSettings>(new GarminRealtimeSettings(com.data()));
+        }
         // A fresh communicator knows nothing about weather yet. Hand it what
         // we already have, so HttpService requests are answered right away.
         if (mWeather) {
@@ -445,17 +533,68 @@ void GarminDevice::sendWeatherToWatch()
     mCommunicator->sendWeatherFrames(frames.fitDefinition, frames.fitData);
 }
 
+void GarminDevice::onRealtimeSettingsReceived(QByteArray& settings) {
+    // Response to a  realtime setting request has been sent from the watch
+    qDebug() << Q_FUNC_INFO << "Received Realtime settings response";
+    GarminSettingsResult result = mRealtimeSettings->describe(settings);
+    qDebug() << Q_FUNC_INFO << "Garmin: Got Realtime Settings " << result.response;
+    return;
+    //Following code is preparaten for requesting single screen, e.g. from settings page;
+    switch (result.response) {
+        case GarminSettingsResponse::INIT:
+            {
+                qDebug() << Q_FUNC_INFO << "Garmin: Realtime settings initialized ";
+                break;
+            }
+        case GarminSettingsResponse::SCREENREQUEST:
+            {
+                qDebug() << Q_FUNC_INFO << "Garmin: Got screen response for Realtime Settings ";
+
+                for (GarminSettingsScreenEntry entry : result.screenEntries)
+                {
+                    // In here we fill the settings for a QML page - each menu entry should be a button that fetches the next screen
+                    qDebug() << Q_FUNC_INFO << QStringLiteral("Garmin: Screen Id %1. label %2, labelId %3").arg(entry.id).arg(entry.label.text).arg(entry.label.id);
+                }
+                for (GarminSettingsMenuEntry entry : result.menuEntries)
+                {
+                    // In here we fill the settings for a QML page - each menu entry should be a button that fetches the next screen
+                    qDebug() << Q_FUNC_INFO << QStringLiteral("Garmin: Menu Sub %1. label %2, labelId %3").arg(entry.sub).arg(entry.label.text).arg(entry.label.id);
+                }
+                break;
+            }
+        case GarminSettingsResponse::STATE:
+            {
+            for (GarminSettingsStateEntry entry : result.stateEntries)
+                {
+                    // In here we fill the settings for a QML page - each menu entry should be a button that fetches the next screen
+                }
+            break;
+            }
+        case GarminSettingsResponse::CHANGE_NOTIFICATION:
+            qDebug() << Q_FUNC_INFO << "Garmin: Realtime Change Notification received";
+            break;
+        case GarminSettingsResponse::CHANGE_RESPONSE:
+            qDebug() << Q_FUNC_INFO << "Garmin: Realtime Change Response received";
+            break;
+    }
+}
+
+void GarminDevice::onGfdiReady() {
+    // Gfdi Service is ready, do any additional initializations now
+    if (mRealtimeSettings) mRealtimeSettings->initRequest();
+    // Get realtime settings
+    mRealtimeSettings->discoverScreens();
+}
+
+void GarminDevice::requestScreen(quint32 screenId) {
+    //Requests realtime settings for a given screen ID
+    mRealtimeSettings->requestScreen(screenId);
+}
+
 void GarminDevice::fetchData(Amazfish::DataTypes dataTypes)
 {
+    Q_UNUSED(dataTypes)
     if (!mCommunicator) return;
-    /*
-    if (!(dataTypes & Amazfish::DataType::TYPE_ACTIVITY) || !mCommunicator) {
-        return;
-    }
-    */
-    // As we do not filter in the fetchData() operation, we should continue no matter what data type is requested
-    // Get Data from Debug Data requests DataType None, for example
-
     // The watch answers with a file list; the newest activity is what we want from it.
     if (!mCommunicator->fetchData()) {
         emit message(tr("An operation is currently running, please try later"));

@@ -34,8 +34,9 @@ private:
     MessageId mMessageType = MessageId::ProtobufRequest;
 };
 
-class ProtobufHandler
+class ProtobufHandler : public QObject
 {
+    Q_OBJECT
 public:
     ProtobufHandler(CommunicatorV2* com):mCommunicator(com){
     };
@@ -47,6 +48,9 @@ public:
     QSharedPointer<GarminProtobufMessage> prepareProtobufRequest(QByteArray protobufPayload);
         QSharedPointer<GarminProtobufMessage> prepareProtobufResponse(QByteArray protobufPayload, int requestId);
     QSharedPointer<GarminProtobufMessage> prepareProtobufMessage(QByteArray bytes, MessageId type, int requestId);
+
+signals:
+    void realtimeSettingsReceived(QByteArray& settings);
 
 private:
     GarminDevice* mDevice;

@@ -9,10 +9,10 @@
 #include "services/garmin/garminfitsleep.h"
 #include "services/garmin/garminnotificationhandler.h"
 #include "services/garmin/protobufhandler.h"
-
 #include "services/garmin/garminfitmetrics.h"
 #include "services/garmin/garminfitspo2.h"
 #include "services/garmin/garminfitstress.h"
+#include "services/garmin/garminrealtimesettings.h"
 
 #include <QObject>
 #include <QSharedPointer>
@@ -22,6 +22,8 @@
 class NotificationSpec;
 class GarminNotificationHandler;
 class ProtobufHandler;
+class GarminRealtimeSettings;
+
 
 // Configuration for Garmin devices
 // There is no GUI for setting these values yet, so we will set some sensible defaults
@@ -55,6 +57,8 @@ public:
 
     Amazfish::Features supportedFeatures() const override;
     Amazfish::DataTypes supportedDataTypes() const override;
+    void applyDeviceSetting(Amazfish::Settings s) override;
+    void applyUserProfileSettings();
     QVariantMap supportedConfigItems() override;
     void saveConfigItems(QVariantMap config) override;
     QString deviceType() const override;
@@ -96,6 +100,10 @@ public slots:
     void onFindPhoneRequested();
     void onFindPhoneCancelled();
     void onMusicControlCommand(quint8 command);
+    void onRealtimeSettingsReceived (QByteArray& settings);
+    void onGfdiReady();
+    void requestScreen(quint32 screenId);
+
 
 signals:
     void sendAlertToDevice(NotificationSpec &note);
@@ -122,8 +130,8 @@ private:
     // asking again every few seconds does not fetch again and again.
     bool mWeatherRefreshRequested = false;
     QSharedPointer<GarminNotificationHandler> mNotificationHandler;
-    QSharedPointer<ProtobufHandler> mProtobufHandler;
     QSharedPointer<CommunicatorV2> mCommunicator;
+    QSharedPointer<GarminRealtimeSettings> mRealtimeSettings;
 
     // Rescan state. Files wait in mRescanFiles and go one per event loop
     // turn so the daemon answers D-Bus in between. An empty list also means

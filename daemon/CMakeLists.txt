@@ -160,6 +160,7 @@ set(SOURCES
 ./src/services/garmin/garminrealtimesettings.cpp
 ./src/services/garmin/garminfilehandler.cpp
 ./src/services/garmin/protobuftools.cpp
+./src/services/garmin/protobuf/realtime_proto.cpp
 ./src/services/pinetimemusicservice.cpp
 ./src/services/pinetimesimpleweatherservice.cpp
 ./src/services/uartservice.cpp
@@ -332,6 +333,7 @@ set(HEADERS
 ./src/services/garmin/garminmlr.h
 ./src/services/garmin/garminrealtimesettings.h
 ./src/services/garmin/protobuftools.h
+./src/services/garmin/protobuf/realtime_proto.h
 ./src/services/garmin/garminfilehandler.h
 ./src/services/pinetimemusicservice.h
 ./src/services/pinetimesimpleweatherservice.h

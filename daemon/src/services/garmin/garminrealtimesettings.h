@@ -2,15 +2,57 @@
 #define GARMINREALTIMESETTINGS_H
 
 #include "communicator_v2.h"
+#include "protobuf/realtime_proto.h"
 
 #include <QByteArray>
 #include <QString>
 #include <QList>
 #include <QTimer>
 
-// Smart.realtime_settings_service (field 42; Gadgetbridge's gdi_realtime_settings.proto): the
-// phone can read and change the watch's settings menu. Amazfish itself only turns focus modes on
-// and off; GarminSettingsTool reads the menu.
+const quint32 ROOT_SCREEN = 36352;
+
+enum GarminSettingsResponse {
+    INIT = 9,
+    CHANGE_RESPONSE = 6,
+    CHANGE_NOTIFICATION = 7,
+    SCREENREQUEST = 2,
+    STATE = 4
+};
+
+struct GarminSettingsScreenEntry
+{
+    quint32 screenId;
+    quint32 id;
+    quint32 row;
+    Label label;
+    Target target;
+    qint32 sub;
+    qint32 activity;
+
+};
+
+struct GarminSettingsStateEntry
+{
+    quint32 id;
+    qint32 state;
+    Switch swtch;
+    Summary summary;
+};
+
+struct GarminSettingsMenuEntry {
+    quint32 screenId;
+    qint32 targetType;
+    qint32 sub;
+    Label label;
+};
+
+struct GarminSettingsResult {
+    QList<GarminSettingsScreenEntry> screenEntries;
+    QList<GarminSettingsMenuEntry> menuEntries;
+    QList<GarminSettingsStateEntry> stateEntries;
+    GarminSettingsResponse response;
+};
+
 class GarminRealtimeSettings : public QObject
 {
     Q_OBJECT
@@ -22,23 +64,35 @@ public:
         quint32 sleep;
         quint32 theater;
     };
+
+    static QByteArray smart(const QByteArray &service);
+
     static FocusModes focusModes(const QString &deviceName);
 
-    static QByteArray initRequest();
-    static QByteArray definitionRequest(quint32 screenId);
-    static QByteArray stateRequest(quint32 screenId);
+    void initRequest();
+    QByteArray definitionRequest(quint32 screenId);
+    QByteArray stateRequest(quint32 screenId);
     static QByteArray switchChangeRequest(quint32 screenId, quint32 entryId, bool enabled);
-    void requestScreens(const QList<quint32> &screens);
-    void sendNextScreen();
-    void received(const QByteArray &service);
-    void sendScreen(quint32 screen);
-    QList<quint32> describe(const QByteArray &service);
+    static QByteArray optionChangeRequest(quint32 screenId, quint32 entryId, quint32 option);
+    static QByteArray heightChangeRequest(quint32 screenId, quint32 entryId, quint32 height, quint32 unit = 0);
+    static QByteArray intChangeRequest(quint32 screenId, quint32 entryId, quint32 option);
+    static QByteArray dateChangeRequest(quint32 screenId, quint32 entryId, QDate date);
+    GarminSettingsResult describe(const QByteArray &service);
+    void requestScreen(quint32 screen);
+    void requestNextScreen();
+    void discoverScreens();
+    bool findSettingById(quint32& screenId, quint32& entryId, QString setting);
+    bool findSettingByLabel(quint32& screenId, quint32& entryId, QString label, QString screenLabel = "");
+
 private:
     QList<quint32> mRequested;
     QList<quint32> mQueue;
-    QTimer *mTimer;
+    QList<GarminSettingsScreenEntry> mScreenEntries;
+    QList<GarminSettingsMenuEntry> mMenuEntries;
+    QList<GarminSettingsStateEntry> mStateEntries;
     bool mConnected = false;
     bool mCommandRetried = false;
+    bool mIsDiscovering  = false;
     CommunicatorV2*  mCommunicator;
 };
 

@@ -46,13 +46,15 @@ static const int WEATHER_ACK_TIMEOUT_MS = 5000;
 
 CommunicatorV2::CommunicatorV2(const QString &path, QObject* parent)
     : QBLEService(UUID_SERVICE_GARMIN_ML_GFDI, path, parent), mState(CommunicatorState::create()),
-          m_Path(path), m_device(parent)
+          m_Path(path),
+          m_device(parent)
 {
     qDebug() << "Garmin: Service created for " << path;
     connect(this, &QBLEService::characteristicRead, this, &CommunicatorV2::characteristicRead);
     // add protobuf Handler
-    mProtobufHandler = QSharedPointer<ProtobufHandler>(new ProtobufHandler(this));
     mFileHandler = QSharedPointer<GarminFileHandler>(new GarminFileHandler(this,qobject_cast<GarminDevice *>(m_device)));
+    mProtobufHandler = QSharedPointer<ProtobufHandler>(new ProtobufHandler(this));
+    connect(mProtobufHandler.data(), &ProtobufHandler::realtimeSettingsReceived, qobject_cast<GarminDevice *>(m_device),&GarminDevice::onRealtimeSettingsReceived,Qt::UniqueConnection);
     mState->cobsCodec=new CobsCoDec(this);
     onConnectionStateChange(true);
 }
@@ -867,15 +869,19 @@ void CommunicatorV2::processRegisterMlResp(const QByteArray& payload) {
             Qt::UniqueConnection);
         mIsReliable = false;
     }
+    if (service == Service::GFDI)
+    {
+        if (mBatteryRequestPending) {
+            mBatteryRequestPending = false;
+            getBatteryLevel();
+        }
+        if (mTimeSyncPending) {
+            mTimeSyncPending = false;
+            timeSync();
+        }
+        emit gfdiReady();
+    }
 
-    if (mBatteryRequestPending && service == Service::GFDI) {
-        mBatteryRequestPending = false;
-        getBatteryLevel();
-    }
-    if (mTimeSyncPending && service == Service::GFDI) {
-        mTimeSyncPending = false;
-        timeSync();
-    }
     // Register callback services
     if (!mState->serviceCallbacks.contains(service))
     {

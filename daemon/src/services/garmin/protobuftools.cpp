@@ -178,6 +178,44 @@ bool parseField(const QByteArray& data,
         return true;
     }
 
+    case 1: {
+        //double 64 bits
+        int valueLen=8;
+        // narrowed, and then it passes any check made on the narrowed value.
+        const int remaining = data.size() - cursor;
+        if (remaining <= 0 || valueLen > remaining) {
+            qDebug().noquote() << Q_FUNC_INFO
+                               << QStringLiteral("Length-delimited field claims %1 bytes but only %2 available (field %3, cursor %4)")
+                                      .arg(valueLen)
+                                      .arg(remaining)
+                                      .arg(fieldNum)
+                                      .arg(cursor);
+            return false;
+        }
+        fieldData = data.mid(cursor, valueLen);
+        nextCursor = cursor + valueLen;
+        return true;
+    }
+
+    case 5: {
+        //float 32 bits
+        int valueLen=4;
+        const int remaining = data.size() - cursor;
+        if (remaining <= 0 || valueLen > remaining) {
+            qDebug().noquote() << Q_FUNC_INFO
+                               << QStringLiteral("Length-delimited field claims %1 bytes but only %2 available (field %3, cursor %4)")
+                                      .arg(valueLen)
+                                      .arg(remaining)
+                                      .arg(fieldNum)
+                                      .arg(cursor);
+            return false;
+        }
+        fieldData = data.mid(cursor, valueLen);
+        nextCursor = cursor + valueLen;
+        return true;
+    }
+
+
     default:
         qDebug() << Q_FUNC_INFO << "Unknown wire type:" << wireType;
         return false;

@@ -23,6 +23,7 @@ Amazfish::Features EpixProDevice::supportedFeatures() const
         | Amazfish::Feature::FEATURE_WEATHER
         | Amazfish::Feature::FEATURE_SPO2
         | Amazfish::Feature::FEATURE_MUSIC_CONTROL
+        | Amazfish::Feature::FEATURE_DEVICESETTINGS
         | Amazfish::Feature::FEATURE_AGPS;
 
     // Sailfish OS posts x-nemo remote actions, so the reply is replayed to

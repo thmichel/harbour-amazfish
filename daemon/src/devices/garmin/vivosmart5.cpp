@@ -16,6 +16,7 @@ Amazfish::Features Vivosmart5Device::supportedFeatures() const
         | Amazfish::Feature::FEATURE_STEPS
         | Amazfish::Feature::FEATURE_ALERT
         | Amazfish::Feature::FEATURE_WEATHER
+        | Amazfish::Feature::FEATURE_DEVICESETTINGS
         | Amazfish::Feature::FEATURE_SPO2;
 
     // Sailfish OS posts x-nemo remote actions, so the reply is replayed to
