@@ -179,11 +179,11 @@ GarminSettingsResult GarminRealtimeSettings::describe(const QByteArray &service)
 #endif
             for (const GarminSettingsField &e : GarminSettingsFieldList(def)) {
                 if (e.num == 5) {
-                    // ScreenEntry:
-                    // id 1, rowType 2, title 3, target 9
+                    // ScreenEntry (now CompositionRow in gadgetbridge):
+                    // id 1, rowType 2, title 3, target 9 (now LinkOptions)
                     // Action 10, SortOptions 12, TextOption 13 (not implemented yet)
-                    const QByteArray target = getByteArray(e.data, 9);
-                    const qint64 sub = getInt(target, 2);
+                    QByteArray target = getByteArray(e.data, 9);
+                    qint64 sub = getInt(target, 2);
                     data = getByteArray(e.data, 3);
                     label = getLabel(data);
 #ifdef LOGGING_ENABLED
@@ -191,38 +191,21 @@ GarminSettingsResult GarminRealtimeSettings::describe(const QByteArray &service)
                          .arg(getInt(e.data, 1)).arg(getInt(e.data, 2)).arg(label.text).arg(label.id)
                          .arg(getInt(target, 1)).arg(sub).arg(getInt(target, 3)));
 #endif
-                    if (getInt(target,1) > 0)  // if target type < 0, nothing to do
+                    if (getInt(target,1) >= 0)  // if target type < 0, nothing to do
                     {
                         GarminSettingsScreenEntry screen;
                         screen.screenId = screenId;
                         screen.id = getInt(e.data, 1);
                         screen.row = getInt(e.data, 2);
                         screen.label = label;
-                        screen.target.type = getInt(target, 1);
-                        screen.target.activity = getInt(target,3);
-                        QByteArray opt = getByteArray(target,5);
-                        screen.target.durationOptions.minSeconds = getInt(opt,1);
-                        screen.target.durationOptions.maxSeconds = getInt(opt,2);
-                        screen.target.durationOptions.stepSize = getInt(opt,3);
-                        opt = getByteArray(target,7);
-                        float f;
-                        memcpy(&f,getByteArray(opt,1),sizeof (f));
-                        screen.target.floatOptions.minValue = f;
-                        memcpy(&f,getByteArray(opt,2),sizeof (f));
-                        screen.target.floatOptions.maxValue = f;
-                        memcpy(&f,getByteArray(opt,4),sizeof (f));
-                        screen.target.floatOptions.stepSize = f;
-                        opt = getByteArray(target,5);
-                        screen.target.integerOptions.minValue = getInt(opt,1);
-                        screen.target.integerOptions.maxValue = getInt(opt,2);
-                        screen.target.integerOptions.stepSize = getInt(opt,3);
+                        screen.target = getTarget(target);
                         screen.sub = sub;
                         screenEntries.append(screen);
                     }
                 } else if (e.num == 6) { // MenuEntry: label 3, target 5
                     // those are probably not needed, but added just incase
                     const QByteArray target = getByteArray(e.data, 5);
-                    const qint64 sub = getInt(target, 2);
+                    const qint64 sub = getInt(target, 4);
                     qDebug() << Q_FUNC_INFO <<  QStringLiteral("  menu \"%1\" target type %2 sub %3")
                             .arg(label.text).arg(getInt(target, 1)).arg(sub);
                     if (sub > 0){
@@ -292,55 +275,21 @@ GarminSettingsResult GarminRealtimeSettings::describe(const QByteArray &service)
         //loop through next screens
         for (GarminSettingsScreenEntry s : screenEntries)
         {
-            if (!mRequested.contains(s.id) && mRequested.size() < MAX_SCREENS) {
-                mRequested << s.id;
-                mQueue << s.id;
+            if (s.sub > 0 && !mRequested.contains(quint32(s.sub)) && mRequested.size() < MAX_SCREENS) {
+                mRequested << quint32(s.sub);
+                mQueue << quint32(s.sub);
             }
         }
-        QTimer::singleShot(150, this, &GarminRealtimeSettings::requestNextScreen);
+        for (GarminSettingsMenuEntry m : menuEntries)
+        {
+            if (m.sub > 0 && !mRequested.contains(quint32(m.sub)) && mRequested.size() < MAX_SCREENS) {
+                mRequested << quint32(m.sub);
+                mQueue << quint32(m.sub);            }
+        }
+        QTimer::singleShot(100, this, &GarminRealtimeSettings::requestNextScreen);
     }
     return result;
 }
-
-
-
-/*
-void GarminRealtimeSettings::command()
-{
-    if (!mConnected)
-        return;
-    QFile file(QString::fromLatin1(COMMAND_FILE));
-    if (!file.exists() || !file.open(QIODevice::ReadOnly))
-        return;
-    const QStringList words = QString::fromUtf8(file.readAll()).simplified().split(' ', QString::SkipEmptyParts);
-    file.close();
-    if (words.isEmpty() && !mCommandRetried) {
-        // Created but not yet written (echo > komento): read once more shortly.
-        mCommandRetried = true;
-        QTimer::singleShot(200, this, &GarminSettingsTool::command);
-        return;
-    }
-    mCommandRetried = false;
-    file.remove();
-    if (words.isEmpty())
-        return;
-    log(QStringLiteral("COMMAND %1").arg(words.join(' ')));
-    if (words.at(0) == QLatin1String("crawl")) {
-        mRequested.clear();
-        mQueue.clear();
-        requestScreens({ROOT_SCREEN});
-    } else if (words.at(0) == QLatin1String("read") && words.size() >= 2) {
-        sendScreen(words.at(1).toUInt());
-    } else if (words.at(0) == QLatin1String("change") && words.size() >= 4) {
-        mCommunicator->sendProtobufRequest(QStringLiteral("REALTIME SETTINGS CHANGE"),
-                GarminRealtimeSettings::switchChangeRequest(words.at(1).toUInt(), words.at(2).toUInt(),
-                                                            words.at(3) == QLatin1String("1")));
-    } else {
-        log(QStringLiteral("UNKNOWN COMMAND"));
-    }
-}
-*/
-
 
 void GarminRealtimeSettings::requestScreen(quint32 screen)
 {
@@ -357,8 +306,6 @@ void GarminRealtimeSettings::requestNextScreen()
         return;
     }
     requestScreen(mQueue.takeFirst());
-    //mCommunicator->sendProtobufRequest(QStringLiteral("REALTIME SETTINGS SCREEN"), definitionRequest(screen));
-    //mCommunicator->sendProtobufRequest(QStringLiteral("REALTIME SETTINGS STATE"), stateRequest(screen));
 }
 
 void GarminRealtimeSettings::discoverScreens()
@@ -403,7 +350,7 @@ bool GarminRealtimeSettings::findSettingByLabel(quint32& screenId, quint32& entr
             //check for screen label
             for (GarminSettingsScreenEntry m : mScreenEntries)
             {
-                if (m.label.text == screenLabel)
+                if (m.label.text == screenLabel && m.sub == qint32(s.screenId))
                 {
                     screenId = s.screenId;
                     entryId = s.id;
@@ -415,3 +362,21 @@ bool GarminRealtimeSettings::findSettingByLabel(quint32& screenId, quint32& entr
     return false;
 }
 
+QList<QString> GarminRealtimeSettings::getOptions(quint32 screenId, quint32 entryId)
+{
+    QList<QString> res;
+    for (GarminSettingsScreenEntry s: mScreenEntries)
+    {
+        if ((s.screenId == screenId) &&(s.id == entryId))
+        {
+            Target t = s.target;
+            SelectionOptions options = t.selectionOptions;
+            for (SelectionItem i : options.row)
+            {
+                res.append(i.title.text);
+            }
+            break;
+        }
+    }
+    return res;
+}

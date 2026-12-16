@@ -20,6 +20,7 @@ QByteArray getByteArray(const QByteArray &message, quint32 num)
 {
     // returns  a byte array from message with field number num
     // Byte array can be another protobuf, string or anything else
+    // only the first occurence is returned
     for (const GarminSettingsField &f : GarminSettingsFieldList(message)) {
         if (f.num == num)
             return f.data;
@@ -27,6 +28,16 @@ QByteArray getByteArray(const QByteArray &message, quint32 num)
     return QByteArray();
 }
 
+QList<QByteArray> getByteArrays(const QByteArray &message, quint32 num)
+{
+    // Like getByteArray, but return mutiple occurrences
+    QList<QByteArray> bytes;
+    for (const GarminSettingsField &f : GarminSettingsFieldList(message)) {
+        if (f.num == num)
+            bytes.append(f.data);
+    }
+    return bytes;
+}
 qint64 getInt(const QByteArray &message, quint32 num, qint64 fallback)
 {
     // returns an integer from protobuf message with field number num
@@ -174,4 +185,70 @@ Summary getSummary(QByteArray& data) {
     tmp = getByteArray(data, 10);
     s.valueHeight = getValueHeight(tmp);
     return s;
+}
+
+MenuItem getMenuItem(QByteArray& data) {
+    MenuItem m;
+    m.type = getInt(data, 1);
+    m.showOnBar = (bool)getInt(data, 2);
+    QByteArray opt = getByteArray(data, 3);
+    m.title = getLabel(opt);
+    m.menuId = getInt(data, 4);
+    m.destructiveAction = (bool) getInt(data, 6);
+    m.itemPosition = getInt(data, 7);
+    return m;
+}
+
+SelectionItem getSelectionItem(QByteArray& data) {
+    SelectionItem s;
+    s.id = getInt(data, 1);
+    s.row = getInt(data, 2);
+    QByteArray opt = getByteArray(data,3 );
+    s.title = getLabel(opt);
+    opt = getByteArray(data, 4);
+    s.subtext = getLabel(opt);
+    return s;
+}
+
+SelectionOptions getSelectionOptions(QByteArray& data) {
+    SelectionOptions s;
+    QList<QByteArray> items = getByteArrays(data, 1);
+    for (QByteArray i : items) {
+        s.row.append(getSelectionItem(i));
+    }
+    items = getByteArrays(data, 2);
+    for (QByteArray i : items) {
+        s.menuItem.append(getMenuItem(i));
+    }
+    s.exitOnTap = (bool)getInt(data, 3);
+    QByteArray opt = getByteArray(data, 4);
+    s.title = getLabel(opt);
+    return s;
+}
+
+Target getTarget(QByteArray& data) {
+    Target target;
+    target.type = getInt(data, 1);
+    target.subscreen = getInt(data,2);
+    target.activity = getInt(data,3);
+    QByteArray opt = getByteArray(data,4); //selectionOptions
+    target.selectionOptions = getSelectionOptions(opt);
+    QByteArray m = getByteArray(opt,2); //MenuItem
+    opt = getByteArray(data,5);
+    target.durationOptions.minSeconds = getInt(opt,1);
+    target.durationOptions.maxSeconds = getInt(opt,2);
+    target.durationOptions.stepSize = getInt(opt,3);
+    opt = getByteArray(data,7);
+    float f;
+    memcpy(&f,getByteArray(opt,1),sizeof (f));
+    target.floatOptions.minValue = f;
+    memcpy(&f,getByteArray(opt,2),sizeof (f));
+    target.floatOptions.maxValue = f;
+    memcpy(&f,getByteArray(opt,4),sizeof (f));
+    target.floatOptions.stepSize = f;
+    opt = getByteArray(data,8);
+    target.integerOptions.minValue = getInt(opt,1);
+    target.integerOptions.maxValue = getInt(opt,2);
+    target.integerOptions.stepSize = getInt(opt,3);
+    return target;
 }

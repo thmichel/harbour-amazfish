@@ -72,6 +72,7 @@ enum RowType {
     ROW_ICON = 17,
     ROW_SINGLE_ACTION = 18,
     ROW_EMPTY = 19,
+    ROW_MULTI_SELECTION_ITEM = 21,
     ROW_AVAILABLE_ACCESSORIES = 24
 };
 
@@ -93,18 +94,47 @@ struct IntegerOptions {
     quint32 stepSize = 0;
 };
 
-struct Target {
-    quint32 type;
-    quint32 subscreen;
-    quint32 activity;
-    DurationOptions durationOptions;
-    FloatOptions floatOptions;
-    IntegerOptions integerOptions;
-};
-
-struct Label {
+struct Label { //now FormattableString
     QString id; //1
     QString text; //2
+    // Fields 3 and 4 are for formatting, not used yed
+};
+
+struct MenuItem {
+    quint32 type; //1
+    bool showOnBar; //2
+    Label title; //3
+    qint32 menuId;  //4
+    //Target target; //5 circular option, to check
+    bool destructiveAction; //6
+    quint32 itemPosition; // 7
+};
+
+struct SelectionItem {
+    quint32 id; //1
+    quint32 row; //2
+    Label title; //3
+    Label subtext; //4
+    //Target target; //5 - need to check on this as it leads to circular struct definition
+    // Other ooptions not yet implemented
+};
+
+struct SelectionOptions {
+    QList<SelectionItem> row; //1
+    QList<MenuItem> menuItem; // 2
+    bool exitOnTap; //3
+    Label title;//4
+};
+
+
+struct Target {  // Now LinkOptions
+    quint32 type; //1
+    quint32 subscreen; //2
+    quint32 activity; // 3 Now External Link Destination
+    SelectionOptions selectionOptions; //4
+    DurationOptions durationOptions; // 5 Now Timepicker
+    FloatOptions floatOptions; //7
+    IntegerOptions integerOptions;  //8
 };
 
 struct Switch {
@@ -176,6 +206,7 @@ struct Summary {
 
 QList<GarminSettingsField> GarminSettingsFieldList(const QByteArray &message);
 QByteArray getByteArray(const QByteArray &message, quint32 num);
+QList<QByteArray> getByteArrays(const QByteArray &message, quint32 num);
 qint64 getInt(const QByteArray &message, quint32 num, qint64 fallback = -1);
 float getFloat(const QByteArray& message, quint32 num, float fallback = -1);
 Date getDate(QByteArray& data);
@@ -189,5 +220,9 @@ ValueInteger getValueInteger(QByteArray& data);
 ValueDate getValueDate(QByteArray& data);
 ValueHeight getValueHeight(QByteArray& data);
 Summary getSummary(QByteArray& data);
+MenuItem getMenuItem(QByteArray& data);
+SelectionItem getSelectionItem(QByteArray& data);
+SelectionOptions getSelectionOptions(QByteArray& data);
+Target getTarget(QByteArray& data);
 
 #endif // REALTIME_PROTO_H

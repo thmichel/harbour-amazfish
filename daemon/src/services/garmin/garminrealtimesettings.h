@@ -83,6 +83,7 @@ public:
     void discoverScreens();
     bool findSettingById(quint32& screenId, quint32& entryId, QString setting);
     bool findSettingByLabel(quint32& screenId, quint32& entryId, QString label, QString screenLabel = "");
+    QList<QString> getOptions(quint32 screenId, quint32 entryId);
 
 private:
     QList<quint32> mRequested;

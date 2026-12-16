@@ -61,6 +61,7 @@ public:
     void applyUserProfileSettings();
     QVariantMap supportedConfigItems() override;
     void saveConfigItems(QVariantMap config) override;
+    QList<QVariantMap> supportedRealtimeItems(quint32 screenId);
     QString deviceType() const override;
     void setPaired() {m_pairing = false;};
     bool isPairing() {return m_pairing;};

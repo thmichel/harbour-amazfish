@@ -121,7 +121,7 @@ void GarminDevice::applyDeviceSetting(Amazfish::Settings s)
         applyUserProfileSettings();
         break;
     default:
-        emit message(tr("Device does not support this setting"));
+        break;
     }
 }
 
@@ -152,7 +152,10 @@ void GarminDevice::applyUserProfileSettings()
         else g = 0;
         QByteArray command = GarminRealtimeSettings::optionChangeRequest(screenId, settingsId, g);
         mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
-    }
+        QList<QString> options = mRealtimeSettings->getOptions(screenId,settingsId);
+        for (QString s : options)
+            qDebug() << Q_FUNC_INFO << "Garmin: Gender option " << s;
+    } else emit message(tr("Realtime settings not yet parsed, try again later"));
     if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Height"))
     {
         qDebug() << Q_FUNC_INFO << "Garmin: Found height settings screen id " << screenId << " entry " << settingsId;
@@ -179,9 +182,9 @@ void GarminDevice::applyUserProfileSettings()
         QByteArray command = GarminRealtimeSettings::optionChangeRequest(screenId, settingsId, s);
         mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
     }
-    if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Wake On Gesture", "Display"))
+    if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Wake On Gesture", "Display & Brightness"))
     {
-        // From Fenix 8 generation onwards, this is in the "Display" settings directly
+        // From Fenix 8 generation onwards, this is in the "Display & Brightness" settings directly
         qDebug() << Q_FUNC_INFO << "Garmin: Found Wake on wrist settings screen id " << screenId << " entry " << settingsId;
         QByteArray command = GarminRealtimeSettings::switchChangeRequest(screenId, settingsId, wakeOnWrist);
         mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
@@ -214,6 +217,13 @@ void GarminDevice::saveConfigItems(QVariantMap config)
     saveConfiguration();
 
 }
+
+QList<QVariantMap> GarminDevice::supportedRealtimeItems(quint32 screenId)
+{
+    qDebug() << Q_FUNC_INFO;
+
+}
+
 QString GarminDevice::deviceType() const
 {
     return "garmin";
