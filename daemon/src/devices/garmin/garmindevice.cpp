@@ -146,15 +146,18 @@ void GarminDevice::applyUserProfileSettings()
     if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Gender")) //
     {
         qDebug() << Q_FUNC_INFO << "Garmin: Found gender settings screen id " << screenId << " entry " << settingsId;
-        int g;
-        if (gender == AmazfishConfig::ProfileGenderMale)
-            g = 1;
-        else g = 0;
-        QByteArray command = GarminRealtimeSettings::optionChangeRequest(screenId, settingsId, g);
-        mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
+        QString g = (gender == AmazfishConfig::ProfileGenderMale) ? "Male" : "Female";
+        int i = 0;
         QList<QString> options = mRealtimeSettings->getOptions(screenId,settingsId);
-        for (QString s : options)
+        for (QString s : options) {
             qDebug() << Q_FUNC_INFO << "Garmin: Gender option " << s;
+            if (s == g) {
+                QByteArray command = GarminRealtimeSettings::optionChangeRequest(screenId, settingsId, i);
+                mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
+                break;
+            }
+            i++;
+        }
     } else emit message(tr("Realtime settings not yet parsed, try again later"));
     if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Height"))
     {
@@ -177,10 +180,18 @@ void GarminDevice::applyUserProfileSettings()
     if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Wrist"))
     {
         qDebug() << Q_FUNC_INFO << "Garmin: Found wearing wrist settings screen id " << screenId << " entry " << settingsId;
-        int s;
-        s = (wearLocation == AmazfishConfig::WearLocation::WearLocationLeftWrist) ? 0 : 1;
-        QByteArray command = GarminRealtimeSettings::optionChangeRequest(screenId, settingsId, s);
-        mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
+        QString w = (wearLocation == AmazfishConfig::WearLocation::WearLocationLeftWrist) ? "Left" : "Right";
+        QList<QString> options = mRealtimeSettings->getOptions(screenId,settingsId);
+        int i = 0;
+        for (QString s : options) {
+            qDebug() << Q_FUNC_INFO << "Garmin: Wrist option " << s;
+            if (s == w) {
+                QByteArray command = GarminRealtimeSettings::optionChangeRequest(screenId, settingsId, i);
+                mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
+                break;
+            }
+            i++;
+        }
     }
     if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Wake On Gesture", "Display & Brightness"))
     {
@@ -591,9 +602,7 @@ void GarminDevice::onRealtimeSettingsReceived(QByteArray& settings) {
 
 void GarminDevice::onGfdiReady() {
     // Gfdi Service is ready, do any additional initializations now
-    if (mRealtimeSettings) mRealtimeSettings->initRequest();
-    // Get realtime settings
-    mRealtimeSettings->discoverScreens();
+    if (mRealtimeSettings) mRealtimeSettings->discoverScreens();
 }
 
 void GarminDevice::requestScreen(quint32 screenId) {

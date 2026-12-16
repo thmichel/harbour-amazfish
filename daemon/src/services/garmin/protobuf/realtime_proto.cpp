@@ -240,12 +240,24 @@ Target getTarget(QByteArray& data) {
     target.durationOptions.stepSize = getInt(opt,3);
     opt = getByteArray(data,7);
     float f;
-    memcpy(&f,getByteArray(opt,1),sizeof (f));
-    target.floatOptions.minValue = f;
-    memcpy(&f,getByteArray(opt,2),sizeof (f));
-    target.floatOptions.maxValue = f;
-    memcpy(&f,getByteArray(opt,4),sizeof (f));
-    target.floatOptions.stepSize = f;
+    QByteArray tmp = getByteArray(opt,1);
+    if (tmp.size() >= (int)sizeof(float))
+    {
+        memcpy(&f,tmp,sizeof (f));
+        target.floatOptions.minValue = f;
+    }
+    tmp = getByteArray(opt,2);
+    if (tmp.size() >= (int)sizeof(float))
+    {
+        memcpy(&f,tmp,sizeof (f));
+        target.floatOptions.maxValue = f;
+    }
+    tmp = getByteArray(opt,3);
+    if (tmp.size() >= (int)sizeof(float))
+    {
+        memcpy(&f,tmp,sizeof (f));
+        target.floatOptions.stepSize = f;
+    }
     opt = getByteArray(data,8);
     target.integerOptions.minValue = getInt(opt,1);
     target.integerOptions.maxValue = getInt(opt,2);

@@ -86,7 +86,6 @@ public:
     QList<QString> getOptions(quint32 screenId, quint32 entryId);
 
 private:
-    QList<quint32> mRequested;
     QList<quint32> mQueue;
     QList<GarminSettingsScreenEntry> mScreenEntries;
     QList<GarminSettingsMenuEntry> mMenuEntries;
@@ -94,7 +93,9 @@ private:
     bool mConnected = false;
     bool mCommandRetried = false;
     bool mIsDiscovering  = false;
+    bool mStateReceived;
+    bool mScreenReceived;
     CommunicatorV2*  mCommunicator;
-};
+    };
 
 #endif

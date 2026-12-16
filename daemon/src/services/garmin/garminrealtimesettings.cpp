@@ -164,9 +164,10 @@ GarminSettingsResult GarminRealtimeSettings::describe(const QByteArray &service)
         if (f.num == 9) { // InitResponse
             qDebug() << Q_FUNC_INFO << QStringLiteral("Garmin: INIT %1 %2").arg(QString::fromUtf8(getByteArray(f.data, 1)), QString::fromUtf8(getByteArray(f.data, 2)));
             responseType = GarminSettingsResponse::INIT;
-            if (mIsDiscovering)  requestScreen(ROOT_SCREEN);
-
+            mQueue << quint32(ROOT_SCREEN);
+            requestNextScreen();
         } else if (f.num == 2) {
+            mScreenReceived = true;
             // ScreenDefinitionResponse: status 1, definition 2
             responseType = GarminSettingsResponse::SCREENREQUEST;
             const QByteArray def = getByteArray(f.data, 2);
@@ -220,6 +221,7 @@ GarminSettingsResult GarminRealtimeSettings::describe(const QByteArray &service)
                 }
             }
         } else if (f.num == 4) {
+            mStateReceived = true;
             // ScreenStateResponse, state is field 2
             // f.data is ScreenStateResponse
             QByteArray data;
@@ -275,27 +277,35 @@ GarminSettingsResult GarminRealtimeSettings::describe(const QByteArray &service)
         //loop through next screens
         for (GarminSettingsScreenEntry s : screenEntries)
         {
-            if (s.sub > 0 && !mRequested.contains(quint32(s.sub)) && mRequested.size() < MAX_SCREENS) {
-                mRequested << quint32(s.sub);
+            if (s.sub > 0 && !mQueue.contains(quint32(s.sub))) {
                 mQueue << quint32(s.sub);
             }
         }
+        /*
         for (GarminSettingsMenuEntry m : menuEntries)
         {
-            if (m.sub > 0 && !mRequested.contains(quint32(m.sub)) && mRequested.size() < MAX_SCREENS) {
-                mRequested << quint32(m.sub);
+            if (m.sub > 0 && !mQueue.contains(quint32(m.sub))) {
                 mQueue << quint32(m.sub);            }
         }
-        QTimer::singleShot(100, this, &GarminRealtimeSettings::requestNextScreen);
+        */
+        if (mStateReceived && mScreenReceived)
+        {
+            //QTimer::singleShot(100, this, &GarminRealtimeSettings::requestNextScreen);
+            requestNextScreen();
+            //Todo: Enable Timeout so discovery does not get stalled
+        }
     }
     return result;
 }
 
+
 void GarminRealtimeSettings::requestScreen(quint32 screen)
 {
     qDebug() << Q_FUNC_INFO << "Garmin: Requesting settings screen " << screen;
-    mCommunicator->sendProtobufRequest(QStringLiteral("REALTIME SETTINGS SCREEN"), definitionRequest(screen));
-    mCommunicator->sendProtobufRequest(QStringLiteral("REALTIME SETTINGS STATE"), stateRequest(screen));
+
+    mCommunicator->sendProtobufRequest(QStringLiteral("REALTIME REQUEST SETTINGS SCREEN"), definitionRequest(screen));
+    mCommunicator->sendProtobufRequest(QStringLiteral("REALTIME REQUEST SETTINGS STATE"), stateRequest(screen));
+
 }
 
 void GarminRealtimeSettings::requestNextScreen()
@@ -305,19 +315,18 @@ void GarminRealtimeSettings::requestNextScreen()
         //mIsDiscovering = false;
         return;
     }
+    mStateReceived = false;
+    mScreenReceived = false;
     requestScreen(mQueue.takeFirst());
 }
 
 void GarminRealtimeSettings::discoverScreens()
 {
-    if (mIsDiscovering)
-    {
-        //already in progress
-        return;
-    }
+    qDebug() << Q_FUNC_INFO;
     mScreenEntries.clear();
     mMenuEntries.clear();
     mStateEntries.clear();
+    mQueue.clear();
     mIsDiscovering = true;
     initRequest();
 }
