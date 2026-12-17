@@ -277,7 +277,7 @@ GarminSettingsResult GarminRealtimeSettings::describe(const QByteArray &service)
         //loop through next screens
         for (GarminSettingsScreenEntry s : screenEntries)
         {
-            if (s.sub > 0 && !mQueue.contains(quint32(s.sub))) {
+            if (s.sub > 0 && !mQueue.contains(quint32(s.sub)) && !mRequested.contains(quint32(s.sub))) {
                 mQueue << quint32(s.sub);
             }
         }
@@ -312,12 +312,14 @@ void GarminRealtimeSettings::requestNextScreen()
 {
     if (mQueue.isEmpty())
     {
-        //mIsDiscovering = false;
+        mIsDiscovering = false;
         return;
     }
     mStateReceived = false;
     mScreenReceived = false;
-    requestScreen(mQueue.takeFirst());
+    quint32 screen = mQueue.takeFirst();
+    mRequested << screen;
+    requestScreen(screen);
 }
 
 void GarminRealtimeSettings::discoverScreens()
@@ -327,6 +329,7 @@ void GarminRealtimeSettings::discoverScreens()
     mMenuEntries.clear();
     mStateEntries.clear();
     mQueue.clear();
+    mRequested.clear();
     mIsDiscovering = true;
     initRequest();
 }

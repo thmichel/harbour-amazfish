@@ -87,6 +87,7 @@ public:
 
 private:
     QList<quint32> mQueue;
+    QList<quint32> mRequested;
     QList<GarminSettingsScreenEntry> mScreenEntries;
     QList<GarminSettingsMenuEntry> mMenuEntries;
     QList<GarminSettingsStateEntry> mStateEntries;

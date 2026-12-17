@@ -131,6 +131,8 @@ void GarminDevice::applyUserProfileSettings()
     // sets the user profile settings to the values configured in Amazfish
     // Note that Garmin devices have no way to reliably find a certain realtime setting
     // So we match on the settings label, which could be ambigious
+    // Settings cn only be applied once Garmin realtime settings have been read and parsed which can take some minutes
+    // after connection. Hence a warning is shown if settings cannot be applied
 
     qDebug() << Q_FUNC_INFO << "Garmin: Setting User profile config";
     auto config = AmazfishConfig::instance();
@@ -140,7 +142,6 @@ void GarminDevice::applyUserProfileSettings()
     auto weight = config->profileWeight();
     auto dob = config->profileDOB().date();
     auto wearLocation = config->profileWearLocation();
-    auto wakeOnWrist = config->profileDisplayOnLiftWrist();
 
     quint32 screenId; quint32 settingsId;
     if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Gender")) //
@@ -158,19 +159,19 @@ void GarminDevice::applyUserProfileSettings()
             }
             i++;
         }
-    } else emit message(tr("Realtime settings not yet parsed, try again later"));
+    } else emit message(tr("Some settings could not be saved, parsing from device is still ongoing. Please try again later"));
     if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Height"))
     {
         qDebug() << Q_FUNC_INFO << "Garmin: Found height settings screen id " << screenId << " entry " << settingsId;
         QByteArray command = GarminRealtimeSettings::heightChangeRequest(screenId, settingsId, height);
         mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
-    }
+    } else emit message(tr("Some settings could not be saved, parsing from device is still ongoing. Please try again later"));
     if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Weight"))
     {
         qDebug() << Q_FUNC_INFO << "Garmin: Found weight settings screen id " << screenId << " entry " << settingsId;
         QByteArray command = GarminRealtimeSettings::intChangeRequest(screenId, settingsId, weight);
         mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
-    }
+    } else emit message(tr("Some settings could not be saved, parsing from device is still ongoing. Please try again later"));
     if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Birthdate"))
     {
         qDebug() << Q_FUNC_INFO << "Garmin: Found Date of Birth settings screen id " << screenId << " entry " << settingsId;
@@ -192,21 +193,9 @@ void GarminDevice::applyUserProfileSettings()
             }
             i++;
         }
-    }
-    if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Wake On Gesture", "Display & Brightness"))
-    {
-        // From Fenix 8 generation onwards, this is in the "Display & Brightness" settings directly
-        qDebug() << Q_FUNC_INFO << "Garmin: Found Wake on wrist settings screen id " << screenId << " entry " << settingsId;
-        QByteArray command = GarminRealtimeSettings::switchChangeRequest(screenId, settingsId, wakeOnWrist);
-        mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
-    }
-    if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Wake On Gesture", "General Use"))
-    {
-        // On older devices, this setting is in a submenu for general use
-        qDebug() << Q_FUNC_INFO << "Garmin: Found Wake on wrist settings screen id " << screenId << " entry " << settingsId;
-        QByteArray command = GarminRealtimeSettings::switchChangeRequest(screenId, settingsId, wakeOnWrist);
-        mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
-    }
+    } else emit message(tr("Some settings could not be saved, parsing from device is still ongoing. Please try again later"));
+    // Wake on gesture is not a general setting on garmin watchs, it is set differently for different situations (general use, during activity, etc)
+    // Hence will not be set here. It can be set in the Garmin specific settings once implemented
 }
 
 QVariantMap GarminDevice::supportedConfigItems()
