@@ -87,8 +87,8 @@ public:
     QList<QString> getOptions(quint32 screenId, quint32 entryId);
 
 signals:
-    void screenReceived(GarminSettingsResult& r);
-    void stateReceived(GarminSettingsResult& r);
+    void screenReceived(const GarminSettingsResult& r);
+    void stateReceived(const GarminSettingsResult& r);
 
 private:
     QList<quint32> mQueue;

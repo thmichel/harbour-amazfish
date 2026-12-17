@@ -120,22 +120,24 @@ void GarminDevice::applyDeviceSetting(Amazfish::Settings s)
     case Amazfish::Settings::SETTING_USER_PROFILE:
         if (mRealtimeSettings){
             mRealtimeSettings->requestScreen(ROOT_SCREEN);
-            connect(mRealtimeSettings.data(),&GarminRealtimeSettings::screenReceived, this,[=](GarminSettingsResult& r)
+            auto rootConnect = QSharedPointer<QMetaObject::Connection>::create();
+            auto screenConnect = QSharedPointer<QMetaObject::Connection>::create();
+            *rootConnect = connect(mRealtimeSettings.data(),&GarminRealtimeSettings::screenReceived, this,[=](const GarminSettingsResult& r)
             {
-                if (r.id == ROOT_SCREEN)
+                if (r.id != ROOT_SCREEN) return;
+                QObject::disconnect(*rootConnect);
+                for (auto e: r.screenEntries)
                 {
-                    for (auto e: r.screenEntries)
+                    if (e.label.text == "User Profile")
                     {
-                        if (e.label.text == "User Profile")
+                        quint32 id = e.sub;
+                        mRealtimeSettings->requestScreen(id);
+                        *screenConnect = connect(mRealtimeSettings.data(),&GarminRealtimeSettings::screenReceived, this,[=](const GarminSettingsResult& r)
                         {
-                            quint32 id = e.sub;
-                            mRealtimeSettings->requestScreen(id);
-                            connect(mRealtimeSettings.data(),&GarminRealtimeSettings::screenReceived, this,[=](GarminSettingsResult& r)
-                            {
-                                if (r.id == id)
-                                    applyUserProfileSettings(r);
-                            });
-                        }
+                            if (r.id != id) return;
+                            QObject::disconnect(*rootConnect);
+                            applyUserProfileSettings(r);
+                        });
                     }
                 }
             });
@@ -147,7 +149,7 @@ void GarminDevice::applyDeviceSetting(Amazfish::Settings s)
 }
 
 
-void GarminDevice::applyUserProfileSettings(GarminSettingsResult& r)
+void GarminDevice::applyUserProfileSettings(const GarminSettingsResult& r)
 {
     // sets the user profile settings to the values configured in Amazfish
     // Note that Garmin devices have no way to reliably find a certain realtime setting

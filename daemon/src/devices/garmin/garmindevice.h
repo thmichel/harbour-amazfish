@@ -59,7 +59,7 @@ public:
     Amazfish::Features supportedFeatures() const override;
     Amazfish::DataTypes supportedDataTypes() const override;
     void applyDeviceSetting(Amazfish::Settings s) override;
-    void applyUserProfileSettings(GarminSettingsResult& r);
+    void applyUserProfileSettings(const GarminSettingsResult& r);
     QVariantMap supportedConfigItems() override;
     void saveConfigItems(QVariantMap config) override;
     QList<QVariantMap> supportedRealtimeItems(quint32 screenId);
