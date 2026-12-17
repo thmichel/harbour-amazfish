@@ -158,80 +158,91 @@ GarminSettingsResult GarminRealtimeSettings::describe(const QByteArray &service)
     QList<GarminSettingsStateEntry> stateEntries;
     QList<GarminSettingsScreenEntry> screenEntries;
     QList<GarminSettingsMenuEntry> menuEntries;
-    GarminSettingsResponse responseType = GarminSettingsResponse::SCREENREQUEST;
+    GarminSettingsResult result;
 
     for (const GarminSettingsField &f : GarminSettingsFieldList(service)) {
+        const QByteArray def = getByteArray(f.data, 2);
+        quint32 screenId = getInt(def, 1);
+        result.id = screenId;
         if (f.num == 9) { // InitResponse
             qDebug() << Q_FUNC_INFO << QStringLiteral("Garmin: INIT %1 %2").arg(QString::fromUtf8(getByteArray(f.data, 1)), QString::fromUtf8(getByteArray(f.data, 2)));
-            responseType = GarminSettingsResponse::INIT;
-            mQueue << quint32(ROOT_SCREEN);
-            requestNextScreen();
+            result.response = GarminSettingsResponse::INIT;
+            if (mIsDiscovering && !mRequested.contains(ROOT_SCREEN) && !mQueue.contains(ROOT_SCREEN))
+            {
+                mQueue << quint32(ROOT_SCREEN);
+                requestNextScreen();
+            }
         } else if (f.num == 2) {
             mScreenReceived = true;
             // ScreenDefinitionResponse: status 1, definition 2
-            responseType = GarminSettingsResponse::SCREENREQUEST;
-            const QByteArray def = getByteArray(f.data, 2);
-            quint32 screenId = getInt(def, 1);
+            result.response = GarminSettingsResponse::SCREENREQUEST;
             QByteArray data = getByteArray(def,4);
             Label label = getLabel(data);
             qDebug() << Q_FUNC_INFO << QStringLiteral("Garmin: SCREEN %1 status %2 \"%3\" ").arg(getInt(def, 1)).arg(getInt(f.data, 1, 0)).arg(label.text);
 #ifdef LOGGING_ENABLED
             log(QStringLiteral("SCREEN %1 status %2 \"%3\"[%4]").arg(getInt(def, 1)).arg(getInt(f.data, 1, 0)).arg(label.text).arg(label.id));
 #endif
-            for (const GarminSettingsField &e : GarminSettingsFieldList(def)) {
-                if (e.num == 5) {
-                    // ScreenEntry (now CompositionRow in gadgetbridge):
-                    // id 1, rowType 2, title 3, target 9 (now LinkOptions)
-                    // Action 10, SortOptions 12, TextOption 13 (not implemented yet)
-                    QByteArray target = getByteArray(e.data, 9);
-                    qint64 sub = getInt(target, 2);
-                    data = getByteArray(e.data, 3);
-                    label = getLabel(data);
-#ifdef LOGGING_ENABLED
-                    log( QStringLiteral("  entry %1 row %2 \"%3\" [%4] target type %5 sub %6 activity %7")
-                         .arg(getInt(e.data, 1)).arg(getInt(e.data, 2)).arg(label.text).arg(label.id)
-                         .arg(getInt(target, 1)).arg(sub).arg(getInt(target, 3)));
-#endif
-                    if (getInt(target,1) >= 0)  // if target type < 0, nothing to do
-                    {
-                        GarminSettingsScreenEntry screen;
-                        screen.screenId = screenId;
-                        screen.id = getInt(e.data, 1);
-                        screen.row = getInt(e.data, 2);
-                        screen.label = label;
-                        screen.target = getTarget(target);
-                        screen.sub = sub;
-                        screenEntries.append(screen);
-                    }
-                } else if (e.num == 6) { // MenuEntry: label 3, target 5
-                    // those are probably not needed, but added just incase
-                    const QByteArray target = getByteArray(e.data, 5);
-                    const qint64 sub = getInt(target, 4);
-                    qDebug() << Q_FUNC_INFO <<  QStringLiteral("  menu \"%1\" target type %2 sub %3")
-                            .arg(label.text).arg(getInt(target, 1)).arg(sub);
-                    if (sub > 0){
-                        GarminSettingsMenuEntry menu;
-                        menu.screenId = screenId;
-                        menu.sub = sub;
-                        menu.targetType = getInt(target, 1);
+            if (getInt(f.data,1,0) != 2) //2 means error so screen should not be parsed
+            {
+                for (const GarminSettingsField &e : GarminSettingsFieldList(def)) {
+                    if (e.num == 5) {
+                        // ScreenEntry (now CompositionRow in gadgetbridge):
+                        // id 1, rowType 2, title 3, target 9 (now LinkOptions)
+                        // Action 10, SortOptions 12, TextOption 13 (not implemented yet)
+                        QByteArray target = getByteArray(e.data, 9);
+                        qint64 sub = getInt(target, 2);
                         data = getByteArray(e.data, 3);
-                        menu.label = getLabel(data);
-                        menuEntries.append(menu);
-                   }
+                        label = getLabel(data);
+#ifdef LOGGING_ENABLED
+                        log( QStringLiteral("  entry %1 row %2 \"%3\" [%4] target type %5 sub %6 activity %7")
+                             .arg(getInt(e.data, 1)).arg(getInt(e.data, 2)).arg(label.text).arg(label.id)
+                             .arg(getInt(target, 1)).arg(sub).arg(getInt(target, 3)));
+#endif
+                        if (getInt(target,1) >= 0)  // if target type < 0, nothing to do
+                        {
+                            GarminSettingsScreenEntry screen;
+                            screen.screenId = screenId;
+                            screen.id = getInt(e.data, 1);
+                            screen.row = getInt(e.data, 2);
+                            screen.label = label;
+                            screen.target = getTarget(target);
+                            screen.sub = sub;
+                            screenEntries.append(screen);
+                        }
+                    } else if (e.num == 6) { // MenuEntry: label 3, target 5
+                        // those are probably not needed, but added just incase
+                        const QByteArray target = getByteArray(e.data, 5);
+                        const qint64 sub = getInt(target, 4);
+                        qDebug() << Q_FUNC_INFO <<  QStringLiteral("  menu \"%1\" target type %2 sub %3")
+                                .arg(label.text).arg(getInt(target, 1)).arg(sub);
+                        if (sub > 0){
+                            GarminSettingsMenuEntry menu;
+                            menu.screenId = screenId;
+                            menu.sub = sub;
+                            menu.targetType = getInt(target, 1);
+                            data = getByteArray(e.data, 3);
+                            menu.label = getLabel(data);
+                            menuEntries.append(menu);
+                       }
+                    }
                 }
-            }
+                // Now that screen is received, request the states
+                mCommunicator->sendProtobufRequest(QStringLiteral("REALTIME REQUEST SETTINGS STATE"), stateRequest(screenId));
+                result.screenEntries = screenEntries;
+                result.menuEntries = menuEntries;
+                emit (screenReceived(result));
+            } else mStateReceived = true; // Don't request the state for a screen that hasn't sent a proper response
         } else if (f.num == 4) {
             mStateReceived = true;
             // ScreenStateResponse, state is field 2
             // f.data is ScreenStateResponse
             QByteArray data;
-            responseType = GarminSettingsResponse::STATE;
+            result.response = GarminSettingsResponse::STATE;
             // Field 2 contains ScreenState
-            const QByteArray st = getByteArray(f.data, 2);
 #ifdef LOGGING_ENABLED
-            log(QStringLiteral("STATE %1").arg(getInt(st, 1)));
+            log(QStringLiteral("STATE %1").arg(getInt(def, 1)));
 #endif
-            for (const GarminSettingsField &e : GarminSettingsFieldList(st)) {
+            for (const GarminSettingsField &e : GarminSettingsFieldList(def)) {
                 //Field number 4 in ScreenState is an EntryState
                 if (e.num != 4) // This is an EntryState, id =1 , state = 2, switch = 3, summary = 4
                     continue;
@@ -254,21 +265,18 @@ GarminSettingsResult GarminRealtimeSettings::describe(const QByteArray &service)
                         .arg(state.summary.valueHeight.value));
 #endif
             }
+            result.stateEntries = stateEntries;
+            emit stateReceived(result);
         } else if (f.num == 6) {
             qDebug() << Q_FUNC_INFO << QStringLiteral("Garmin: CHANGE RESPONSE %1").arg(QString::fromLatin1(f.data.toHex()));
-            responseType = GarminSettingsResponse::CHANGE_RESPONSE;
+            result.response = GarminSettingsResponse::CHANGE_RESPONSE;
         } else if (f.num == 7) {
             qDebug() << Q_FUNC_INFO <<  QStringLiteral("Garmin: CHANGE NOTIFICATION");
-            responseType = GarminSettingsResponse::CHANGE_NOTIFICATION;
+            result.response = GarminSettingsResponse::CHANGE_NOTIFICATION;
         } else {
             qDebug() << Q_FUNC_INFO << QStringLiteral("Garmin: FIELD %1 %2").arg(f.num).arg(QString::fromLatin1(f.data.toHex()));
         }
     }
-    GarminSettingsResult result;
-    result.menuEntries = menuEntries;
-    result.screenEntries = screenEntries;
-    result.stateEntries = stateEntries;
-    result.response = responseType;
     if (mIsDiscovering) {
         // add all entries to the list
         mScreenEntries << screenEntries;
@@ -281,16 +289,8 @@ GarminSettingsResult GarminRealtimeSettings::describe(const QByteArray &service)
                 mQueue << quint32(s.sub);
             }
         }
-        /*
-        for (GarminSettingsMenuEntry m : menuEntries)
-        {
-            if (m.sub > 0 && !mQueue.contains(quint32(m.sub))) {
-                mQueue << quint32(m.sub);            }
-        }
-        */
         if (mStateReceived && mScreenReceived)
         {
-            //QTimer::singleShot(100, this, &GarminRealtimeSettings::requestNextScreen);
             requestNextScreen();
             //Todo: Enable Timeout so discovery does not get stalled
         }
@@ -302,10 +302,7 @@ GarminSettingsResult GarminRealtimeSettings::describe(const QByteArray &service)
 void GarminRealtimeSettings::requestScreen(quint32 screen)
 {
     qDebug() << Q_FUNC_INFO << "Garmin: Requesting settings screen " << screen;
-
     mCommunicator->sendProtobufRequest(QStringLiteral("REALTIME REQUEST SETTINGS SCREEN"), definitionRequest(screen));
-    mCommunicator->sendProtobufRequest(QStringLiteral("REALTIME REQUEST SETTINGS STATE"), stateRequest(screen));
-
 }
 
 void GarminRealtimeSettings::requestNextScreen()
@@ -324,6 +321,8 @@ void GarminRealtimeSettings::requestNextScreen()
 
 void GarminRealtimeSettings::discoverScreens()
 {
+    // This function crawls through all possible settings screen on a Garmin device
+    // Usefull to find out settings for new devices or to pre-fetch all configuration settings
     qDebug() << Q_FUNC_INFO;
     mScreenEntries.clear();
     mMenuEntries.clear();

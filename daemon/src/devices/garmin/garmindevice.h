@@ -23,6 +23,7 @@ class NotificationSpec;
 class GarminNotificationHandler;
 class ProtobufHandler;
 class GarminRealtimeSettings;
+struct GarminSettingsResult;
 
 
 // Configuration for Garmin devices
@@ -58,7 +59,7 @@ public:
     Amazfish::Features supportedFeatures() const override;
     Amazfish::DataTypes supportedDataTypes() const override;
     void applyDeviceSetting(Amazfish::Settings s) override;
-    void applyUserProfileSettings();
+    void applyUserProfileSettings(GarminSettingsResult& r);
     QVariantMap supportedConfigItems() override;
     void saveConfigItems(QVariantMap config) override;
     QList<QVariantMap> supportedRealtimeItems(quint32 screenId);

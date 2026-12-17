@@ -118,7 +118,28 @@ void GarminDevice::applyDeviceSetting(Amazfish::Settings s)
     if (!mCommunicator || !mRealtimeSettings) return;
     switch (s) {
     case Amazfish::Settings::SETTING_USER_PROFILE:
-        applyUserProfileSettings();
+        if (mRealtimeSettings){
+            mRealtimeSettings->requestScreen(ROOT_SCREEN);
+            connect(mRealtimeSettings.data(),&GarminRealtimeSettings::screenReceived, this,[=](GarminSettingsResult& r)
+            {
+                if (r.id == ROOT_SCREEN)
+                {
+                    for (auto e: r.screenEntries)
+                    {
+                        if (e.label.text == "User Profile")
+                        {
+                            quint32 id = e.sub;
+                            mRealtimeSettings->requestScreen(id);
+                            connect(mRealtimeSettings.data(),&GarminRealtimeSettings::screenReceived, this,[=](GarminSettingsResult& r)
+                            {
+                                if (r.id == id)
+                                    applyUserProfileSettings(r);
+                            });
+                        }
+                    }
+                }
+            });
+        }
         break;
     default:
         break;
@@ -126,13 +147,13 @@ void GarminDevice::applyDeviceSetting(Amazfish::Settings s)
 }
 
 
-void GarminDevice::applyUserProfileSettings()
+void GarminDevice::applyUserProfileSettings(GarminSettingsResult& r)
 {
     // sets the user profile settings to the values configured in Amazfish
     // Note that Garmin devices have no way to reliably find a certain realtime setting
     // So we match on the settings label, which could be ambigious
-    // Settings cn only be applied once Garmin realtime settings have been read and parsed which can take some minutes
-    // after connection. Hence a warning is shown if settings cannot be applied
+    // Wake on gesture is not a general setting on garmin watchs, it is set differently for different situations (general use, during activity, etc)
+    // Hence will not be set here. It can be set in the Garmin specific settings once implemented
 
     qDebug() << Q_FUNC_INFO << "Garmin: Setting User profile config";
     auto config = AmazfishConfig::instance();
@@ -142,7 +163,78 @@ void GarminDevice::applyUserProfileSettings()
     auto weight = config->profileWeight();
     auto dob = config->profileDOB().date();
     auto wearLocation = config->profileWearLocation();
+    for (auto e: r.screenEntries)
+    {
+        if (e.label.text == "Gender")
+        {
+            qDebug() << Q_FUNC_INFO << "Garmin: Found gender settings screen id " << e.screenId << " entry " << e.id;
+            QString g = (gender == AmazfishConfig::ProfileGenderMale) ? "Male" : "Female";
+            int i = 0;
+            for (auto s : e.target.selectionOptions.row) {
+                if (s.title.text == g) {
+                    QByteArray command = GarminRealtimeSettings::optionChangeRequest(e.screenId, e.id, i);
+                    mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
+                    break;
+                }
+                i++;
+            }
+        }
+        if (e.label.text == "Height")
+        {
+            qDebug() << Q_FUNC_INFO << "Garmin: Found height settings screen id " <<e.screenId << " entry " << e.id;
+            QByteArray command = GarminRealtimeSettings::heightChangeRequest(e.screenId, e.id, height);
+            mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
+        }
+        if (e.label.text == "Weight")
+        {
+            qDebug() << Q_FUNC_INFO << "Garmin: Found weight settings screen id " << e.screenId << " entry " << e.id;
+            QByteArray command = GarminRealtimeSettings::intChangeRequest(e.screenId, e.id, weight);
+            mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
+        }
+        if (e.label.text == "Birthdate")
+        {
+            qDebug() << Q_FUNC_INFO << "Garmin: Found Date of Birth settings screen id " << e.screenId << " entry " << e.id;
+            QByteArray command = GarminRealtimeSettings::dateChangeRequest(e.screenId, e.id, dob);
+            mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
+        }
+        if (e.label.text == "Wrist")
+        {
+            qDebug() << Q_FUNC_INFO << "Garmin: Found wearing wrist settings screen id " << e.screenId << " entry " << e.id;
+            QString w = (wearLocation == AmazfishConfig::WearLocation::WearLocationLeftWrist) ? "Left" : "Right";
+            int i = 0;
+            for (auto s : e.target.selectionOptions.row) {
+                if (s.title.text == w) {
+                    QByteArray command = GarminRealtimeSettings::optionChangeRequest(e.screenId, e.id, i);
+                    mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
+                    break;
+                }
+                i++;
+            }
+        }
+    }
+}
 
+
+/*
+void GarminDevice::applyUserProfileSettings()
+{
+    // sets the user profile settings to the values configured in Amazfish
+    // Note that Garmin devices have no way to reliably find a certain realtime setting
+    // So we match on the settings label, which could be ambigious
+    // Settings cn only be applied once Garmin realtime settings have been read and parsed which can take some minutes
+    // after connection. Hence a warning is shown if settings cannot be applied
+    // Wake on gesture is not a general setting on garmin watchs, it is set differently for different situations (general use, during activity, etc)
+    // Hence will not be set here. It can be set in the Garmin specific settings once implemented
+
+    qDebug() << Q_FUNC_INFO << "Garmin: Setting User profile config";
+    auto config = AmazfishConfig::instance();
+    auto profileName = config->profileName();
+    auto gender = config->profileGender();
+    auto height = config->profileHeight();
+    auto weight = config->profileWeight();
+    auto dob = config->profileDOB().date();
+    auto wearLocation = config->profileWearLocation();
+    bool allSaved = true;
     quint32 screenId; quint32 settingsId;
     if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Gender")) //
     {
@@ -159,19 +251,19 @@ void GarminDevice::applyUserProfileSettings()
             }
             i++;
         }
-    } else emit message(tr("Some settings could not be saved, parsing from device is still ongoing. Please try again later"));
+    } else allSaved = false;
     if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Height"))
     {
         qDebug() << Q_FUNC_INFO << "Garmin: Found height settings screen id " << screenId << " entry " << settingsId;
         QByteArray command = GarminRealtimeSettings::heightChangeRequest(screenId, settingsId, height);
         mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
-    } else emit message(tr("Some settings could not be saved, parsing from device is still ongoing. Please try again later"));
+    } else allSaved = false;
     if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Weight"))
     {
         qDebug() << Q_FUNC_INFO << "Garmin: Found weight settings screen id " << screenId << " entry " << settingsId;
         QByteArray command = GarminRealtimeSettings::intChangeRequest(screenId, settingsId, weight);
         mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
-    } else emit message(tr("Some settings could not be saved, parsing from device is still ongoing. Please try again later"));
+    } else allSaved = false;
     if (mRealtimeSettings->findSettingByLabel(screenId, settingsId, "Birthdate"))
     {
         qDebug() << Q_FUNC_INFO << "Garmin: Found Date of Birth settings screen id " << screenId << " entry " << settingsId;
@@ -193,11 +285,11 @@ void GarminDevice::applyUserProfileSettings()
             }
             i++;
         }
-    } else emit message(tr("Some settings could not be saved, parsing from device is still ongoing. Please try again later"));
-    // Wake on gesture is not a general setting on garmin watchs, it is set differently for different situations (general use, during activity, etc)
-    // Hence will not be set here. It can be set in the Garmin specific settings once implemented
+    } else allSaved = false;
+    if (!allSaved) emit message(tr("Some settings could not be saved, parsing from device is still ongoing. Please try again later"));
 }
 
+*/
 QVariantMap GarminDevice::supportedConfigItems()
 {
     QVariantMap config;
@@ -591,7 +683,8 @@ void GarminDevice::onRealtimeSettingsReceived(QByteArray& settings) {
 
 void GarminDevice::onGfdiReady() {
     // Gfdi Service is ready, do any additional initializations now
-    if (mRealtimeSettings) mRealtimeSettings->discoverScreens();
+    //if (mRealtimeSettings) mRealtimeSettings->discoverScreens();
+    if (mRealtimeSettings) mRealtimeSettings->initRequest();
 }
 
 void GarminDevice::requestScreen(quint32 screenId) {

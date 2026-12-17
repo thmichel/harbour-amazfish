@@ -47,6 +47,7 @@ struct GarminSettingsMenuEntry {
 };
 
 struct GarminSettingsResult {
+    quint32 id;
     QList<GarminSettingsScreenEntry> screenEntries;
     QList<GarminSettingsMenuEntry> menuEntries;
     QList<GarminSettingsStateEntry> stateEntries;
@@ -84,6 +85,10 @@ public:
     bool findSettingById(quint32& screenId, quint32& entryId, QString setting);
     bool findSettingByLabel(quint32& screenId, quint32& entryId, QString label, QString screenLabel = "");
     QList<QString> getOptions(quint32 screenId, quint32 entryId);
+
+signals:
+    void screenReceived(GarminSettingsResult& r);
+    void stateReceived(GarminSettingsResult& r);
 
 private:
     QList<quint32> mQueue;
