@@ -135,7 +135,7 @@ void GarminDevice::applyDeviceSetting(Amazfish::Settings s)
                         *screenConnect = connect(mRealtimeSettings.data(),&GarminRealtimeSettings::screenReceived, this,[=](const GarminSettingsResult& r)
                         {
                             if (r.id != id) return;
-                            QObject::disconnect(*rootConnect);
+                            QObject::disconnect(*screenConnect);
                             applyUserProfileSettings(r);
                         });
                     }
