@@ -40,6 +40,7 @@ public:
     Q_INVOKABLE void rescanActivityFiles();
     Q_INVOKABLE void refreshInformation();
     Q_INVOKABLE QString information(Amazfish::Info i);
+    Q_INVOKABLE QString settingsPage();
     Q_INVOKABLE void sendAlert(const int notificationId, const QString &appId, const QString &appName, const QString &summary, const QString &body, bool allowDuplicate = false);
 
     Q_INVOKABLE void incomingCall(const QString &caller);

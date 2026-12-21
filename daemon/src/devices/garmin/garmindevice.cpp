@@ -27,6 +27,7 @@
 #include <QTextStream>
 #include <QTimer>
 
+
 const char* UUID_SERVICE_GARMIN_GFDI_V0 = "9b012401-bc30-ce9a-e111-0f67e491abde";
 const char* UUID_CHARACTERISTIC_GARMIN_GFDI_V0_SEND = "df334c80-e6a7-d082-274a-78fc66f85e16";
 const char* UUID_CHARACTERISTIC_GARMIN_GFDI_V0_RECEIVE = "4acbcd28-7425-868e-f447-915c8f00d0cb";
@@ -37,35 +38,6 @@ const char* UUID_CHARACTERISTIC_GARMIN_GFDI_V1_RECEIVE = "6a4ecd28-667b-11e3-949
 
 const char* UUID_SERVICE_GARMIN_ML_GFDI = "6a4e2800-667b-11e3-949a-0800200c9a66";
 
-// Configuration class
-// holds config values for device settings
-GarminDeviceConfig::GarminDeviceConfig() {
-}
-
-void GarminDeviceConfig::setPreferReliable(bool reliable) {
-    if (reliable == mPreferReliable) return;
-    mPreferReliable = reliable;
-}
-
-bool GarminDeviceConfig::preferReliable() {
-    return mPreferReliable;
-}
-
-void GarminDeviceConfig::setDownloadData(bool download) {
-    if (download == mDownloadData) return;
-    mDownloadData = download;
-}
-bool GarminDeviceConfig::downloadData() {
-    return mDownloadData;
-}
-void GarminDeviceConfig::setKeepDataOnDevice(bool keepondevice) {
-    if (keepondevice == mKeepDataOnDevice) return;
-    mKeepDataOnDevice = keepDataOnDevice();
-}
-
-bool GarminDeviceConfig::keepDataOnDevice() {
-    return mKeepDataOnDevice;
-}
 
 GarminDevice::GarminDevice(const QString &pairedName, QObject *parent) : AbstractDevice(pairedName, parent)
 {
@@ -86,8 +58,7 @@ Amazfish::Features GarminDevice::supportedFeatures() const
         | Amazfish::Feature::FEATURE_STEPS
         | Amazfish::Feature::FEATURE_ALERT
         | Amazfish::Feature::FEATURE_WEATHER
-        | Amazfish::Feature::FEATURE_AGPS
-        | Amazfish::Feature::FEATURE_DEVICESETTINGS;
+        | Amazfish::Feature::FEATURE_AGPS;
 
     // Sailfish OS posts x-nemo remote actions, so the reply is replayed to
     // the posting app. On Ubuntu Touch the daemon sends SMS replies through
@@ -215,25 +186,6 @@ void GarminDevice::applyUserProfileSettings(const GarminSettingsResult& r)
         }
     }
 }
-QVariantMap GarminDevice::supportedConfigItems()
-{
-    QVariantMap config;
-    config["configPage"] = "Settings-garmin.qml";
-    config["DownloadData"] = mConfig.downloadData();
-    config["KeepDataOnDevice"] = mConfig.keepDataOnDevice();
-    config["PreferReliable"] = mConfig.preferReliable();
-    return config;
-}
-
-void GarminDevice::saveConfigItems(QVariantMap config)
-{
-    qDebug() << Q_FUNC_INFO << config;
-    mConfig.setDownloadData(config["DownloadData"].toBool());
-    mConfig.setKeepDataOnDevice(config["KeepDataOnDevice"].toBool());
-    mConfig.setPreferReliable(config["PreferReliable"].toBool());
-    saveConfiguration();
-
-}
 
 QList<QVariantMap> GarminDevice::supportedRealtimeItems(quint32 screenId)
 {
@@ -241,6 +193,25 @@ QList<QVariantMap> GarminDevice::supportedRealtimeItems(quint32 screenId)
 
 }
 
+QVariantMap GarminDevice::supportedConfigItems()
+{
+    QVariantMap config;
+    config["configPage"] = "Settings-garmin.qml";
+    config["DownloadData"] = mConfig.downloadData;
+    config["KeepDataOnDevice"] = mConfig.keepDataOnDevice;
+    config["PreferReliable"] = mConfig.preferReliable;
+    return config;
+}
+
+void GarminDevice::saveConfigItems(QVariantMap config)
+{
+    qDebug() << Q_FUNC_INFO << config;
+    mConfig.downloadData = config["DownloadData"].toBool();
+    mConfig.keepDataOnDevice = config["KeepDataOnDevice"].toBool();
+    mConfig.preferReliable = config["PreferReliable"].toBool();
+    saveConfiguration();
+
+}
 QString GarminDevice::deviceType() const
 {
     return "garmin";
@@ -545,6 +516,24 @@ void GarminDevice::onWeatherRequestReceived()
         return;
     }
     sendWeatherToWatch();
+}
+
+void GarminDevice::readConfiguration() {
+    auto config = AmazfishConfig::instance();
+    QString devName = QFileInfo(devicePath()).fileName(); // not really a File, but quickest way to get the device name part
+
+    mConfig.preferReliable = config->value(devName + "/PreferReliable").toBool();
+    mConfig.downloadData = config->value(devName + "/DownloadData").toBool();
+    mConfig.keepDataOnDevice = config->value(devName + "/KeepDataOnDevice").toBool();
+}
+
+void GarminDevice::saveConfiguration() {
+    // For simplicity, we save all device configurations, not only the changed one
+    auto config = AmazfishConfig::instance();
+    QString devName = QFileInfo(devicePath()).fileName(); // not really a File, but quickest way to get the device name part
+    config->setValue(devName + "/PreferReliable" , mConfig.preferReliable);
+    config->setValue(devName + "/DownloadData" , mConfig.downloadData);
+    config->setValue(devName + "/KeepDataOnDevice" , mConfig.keepDataOnDevice);
 }
 
 void GarminDevice::sendWeatherToWatch()
@@ -995,26 +984,25 @@ void GarminDevice::rescanNextFile()
     emit message(tr("Rescanned activity files: %1 of %2 saved").arg(mRescanSaved).arg(mRescanScanned));
 }
 
-void GarminDevice::readConfiguration() {
-    auto config = AmazfishConfig::instance();
-    QString devName = QFileInfo(devicePath()).fileName(); // not really a File, but quickest way to get the device name part
-    mConfig.setPreferReliable(config->value(devName + "/PreferReliable").toBool());
-    mConfig.setDownloadData(config->value(devName + "/DownloadData").toBool());
-    mConfig.setKeepDataOnDevice(config->value(devName + "/KeepDataOnDevice").toBool());
-}
-
-void GarminDevice::saveConfiguration() {
-    // For simplicity, we save all device configurations, not only the changed one
-    auto config = AmazfishConfig::instance();
-    QString devName = QFileInfo(devicePath()).fileName(); // not really a File, but quickest way to get the device name part
-    config->setValue(devName + "/PreferReliable" , mConfig.preferReliable());
-    config->setValue(devName + "/DownloadData" , mConfig.downloadData());
-    config->setValue(devName + "/KeepDataOnDevice" , mConfig.keepDataOnDevice());
-}
-
 void GarminDevice::refreshInformation()
 {
+    // The UI asks for this when it starts. The values are sent only when they change, so send the latest ones.
+    CommunicatorV2* com = mCommunicator.data();
+    if (!com)
+        return;
+    // 0 means that the watch has not sent the value yet, so the battery and heart rate are left out then.
+    if (com->batteryLevel() > 0)
+        emit informationChanged(Amazfish::Info::INFO_BATTERY, QString::number(com->batteryLevel()));
+    emit informationChanged(Amazfish::Info::INFO_STEPS, QString::number(com->steps()));
+    if (com->heartRate() > 0)
+        emit informationChanged(Amazfish::Info::INFO_HEARTRATE, QString::number(com->heartRate()));
+    if (com->handshakeComplete())
+        com->getBatteryLevel();
+}
 
+QString GarminDevice::settingsPage()
+{
+    return (QString("Settings-garmin.qml"));
 }
 
 QString GarminDevice::information(Amazfish::Info i) const

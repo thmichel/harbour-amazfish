@@ -62,6 +62,7 @@ public:
     virtual void rescanActivityFiles();
     virtual void sendWeather(CurrentWeather *weather);
     virtual void refreshInformation();
+    virtual QString settingsPage();
     virtual QString information(Amazfish::Info i) const;
     virtual void applyDeviceSetting(Amazfish::Settings s);
     virtual void rebootWatch();

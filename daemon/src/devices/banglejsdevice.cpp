@@ -36,10 +36,9 @@ Amazfish::Features BangleJSDevice::supportedFeatures() const
         | Amazfish::Feature::FEATURE_EVENT_REMINDER
         | Amazfish::Feature::FEATURE_MUSIC_CONTROL
         // | Amazfish::Feature::FEATURE_BUTTON_ACTION
-        // | Amazfish::Feature::FEATURE_SCREENSHOT
+        | Amazfish::Feature::FEATURE_SCREENSHOT
         // | Amazfish::Feature::FEATURE_FILE_INSTALL
         ;
-
 }
 
 Amazfish::DataTypes BangleJSDevice::supportedDataTypes() const
@@ -56,7 +55,7 @@ Amazfish::DataTypes BangleJSDevice::supportedDataTypes() const
         // | Amazfish::DataType::TYPE_TEMPERATURE
         | Amazfish::DataType::TYPE_SLEEP
         // | Amazfish::DataType::TYPE_HUAMI_STATISTICS
-        // | Amazfish::DataType::TYPE_HRV
+        | Amazfish::DataType::TYPE_HRV
         ;
 }
 
@@ -182,6 +181,7 @@ void BangleJSDevice::initialise()
     if (uart){
         connect(uart, &UARTService::message, this, &BangleJSDevice::message, Qt::UniqueConnection);
         connect(uart, &UARTService::jsonRx, this, &BangleJSDevice::handleRxJson, Qt::UniqueConnection);
+        connect(uart, &UARTService::screenshotRx, this, &BangleJSDevice::screenshotReceived, Qt::UniqueConnection);
 
         uart->enableNotification(UARTService::UUID_CHARACTERISTIC_UART_RX);
         uart->reset();
@@ -431,6 +431,38 @@ void BangleJSDevice::startDownload()
     qDebug() << Q_FUNC_INFO;
 }
 
+void BangleJSDevice::requestScreenshot()
+{
+    qDebug() << Q_FUNC_INFO;
+    UARTService* uart = qobject_cast<UARTService*>(service(UARTService::UUID_SERVICE_UART));
+    if (!uart) {
+        return;
+    }
+    // The watch answers with one line "data:image/bmp;base64,...", like for Gadgetbridge
+    uart->tx("\x10g.dump()\n");
+}
+
+void BangleJSDevice::screenshotReceived(const QByteArray& bmp)
+{
+    QString filename = "screenshot_" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".bmp";
+    QDir pictures(QStandardPaths::writableLocation(QStandardPaths::PicturesLocation));
+    if (!pictures.mkpath(".")) {
+        qWarning() << "Cannot create" << pictures.absolutePath();
+        return;
+    }
+
+    QFile file(pictures.absoluteFilePath(filename));
+    if (!file.open(QIODevice::WriteOnly)) {
+        qWarning() << "Cannot open" << file.fileName();
+        return;
+    }
+    file.write(bmp);
+    file.close();
+    qDebug() << Q_FUNC_INFO << file.fileName() << bmp.size();
+
+    emit message(tr("Stored %1...").arg(filename));
+}
+
 void BangleJSDevice::refreshInformation()
 {
     qDebug() << Q_FUNC_INFO;
@@ -575,6 +607,17 @@ void BangleJSDevice::handleRxJson(const QJsonObject &json)
                 }
             }
             setOperationRunning(false);
+        }
+    } else if (t == "act" && !json.contains("hrm") && !json.contains("stp")) {
+        // sleeplog sends {"t":"act","act":"activity","ts":...} without hrm and stp; it is not a health record
+        qDebug() << "Sleep state:" << json.value("act").toString();
+    } else if (t == "hrv") {
+        // {"t":"hrv","ts":1763868000000,"hrv":42} one RMSSD reading in ms from the hrvtracking app
+        Database::HrvRecord record;
+        record.timestamp = QDateTime::fromMSecsSinceEpoch(json.value("ts").toVariant().toLongLong());
+        record.value = json.value("hrv").toInt();
+        if (record.value > 0) {
+            Database::storeHrvRecords({ record });
         }
     } else if (t == "act") {
 
@@ -833,12 +876,12 @@ bool BangleJSDevice::saveSportData() {
     }
 
     if (countHR > 0) {
-        m_summary.addMetaData("avgHeartRate", QString::number(sumHR/countHR), "bpm");
-        m_summary.addMetaData("maxHeartRate", QString::number(maxHR), "bpm");
+        m_summary.addMetaData("averageHR", QString::number(sumHR/countHR), "bpm");
+        m_summary.addMetaData("maxHR", QString::number(maxHR), "bpm");
         m_summary.addMetaData("minHeartRate", QString::number(minHR), "bpm");
     }
 
-    if (count > 0) {
+    if (!m_activityRecords.isEmpty()) {
         QDir cachelocation = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
         QFile gpxFile, tcxFile;
 
@@ -852,7 +895,8 @@ bool BangleJSDevice::saveSportData() {
             tcxFile.setFileName(cachelocation.absolutePath() + "/" + m_summary.name() + ".tcx");
         }
 
-        if(gpxFile.open(QIODevice::WriteOnly)) {
+        // A GPX trkpt needs lat and lon, so write the GPX only with GPS.
+        if (count > 0 && gpxFile.open(QIODevice::WriteOnly)) {
             qDebug() << "Saving to" << gpxFile.fileName();
             QTextStream stream( &gpxFile );
             stream << activityRecordsToGpx();
@@ -868,7 +912,7 @@ bool BangleJSDevice::saveSportData() {
 
         m_summary.setGPX(tcxFile.fileName());
     }
-    m_summary.setValid(count > 0);
+    m_summary.setValid(!m_activityRecords.isEmpty());
 
     int saved = Database::storeActivitySummary(m_summary);
     if (saved) {
@@ -992,6 +1036,9 @@ QString BangleJSDevice::activityRecordsToTcx()
             out << "    <LongitudeDegrees>" << record.longitude() << "</LongitudeDegrees>" << endl;
             out << "  </Position>" << endl;
             out << "  <AltitudeMeters>" << record.altitude() << "</AltitudeMeters>" << endl;
+        } else if (!m_summary.hasBaseLocation() && record.barometerAltitude() != 0) {
+            // barometer only without any GPS; mixed with GPS altitude it makes false ascents
+            out << "  <AltitudeMeters>" << record.barometerAltitude() << "</AltitudeMeters>" << endl;
         }
         if (record.heartRate() != 0) {
             out << "<HeartRateBpm xsi:type=\"HeartRateInBeatsPerMinute_t\"><Value>" << record.heartRate() << "</Value></HeartRateBpm>" << endl;
@@ -1175,7 +1222,7 @@ void BangleJSDevice::syncCalendar(QList<watchfish::CalendarEvent> &eventlist)
 
 void BangleJSDevice::syncCalendarWithDeviceIds(QList<int> &deviceIds) {
     if (!m_eventlist.has_value()) {
-        // The watch may answer one request twice
+        // BangleApps android sends its own force_calendar_sync_start 2 s after connect, so a second list arrives
         qDebug() << Q_FUNC_INFO << "No calendar sync running, reply ignored";
         return;
     }

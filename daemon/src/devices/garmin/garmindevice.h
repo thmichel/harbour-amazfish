@@ -19,34 +19,23 @@
 
 
 
+
+
 class NotificationSpec;
 class GarminNotificationHandler;
 class ProtobufHandler;
 class GarminRealtimeSettings;
 struct GarminSettingsResult;
 
-
 // Configuration for Garmin devices
 // There is no GUI for setting these values yet, so we will set some sensible defaults
 // These defaults can be overridden in the individual device files.
 
 
-class GarminDeviceConfig: public QObject {
-
-    Q_OBJECT
-
-public:
-    GarminDeviceConfig();
-    void setPreferReliable(bool reliable);
-    bool preferReliable();
-    void setDownloadData(bool download);
-    bool downloadData();
-    void setKeepDataOnDevice(bool keepondevice);
-    bool keepDataOnDevice();
-private:
-    bool mPreferReliable = false;
-    bool mDownloadData = true;
-    bool mKeepDataOnDevice = true;
+struct GarminDeviceConfig {
+    bool preferReliable = false;
+    bool downloadData = true;
+    bool keepDataOnDevice = true;
 };
 
 class GarminDevice : public AbstractDevice
@@ -55,7 +44,8 @@ class GarminDevice : public AbstractDevice
 public:
     explicit GarminDevice(const QString &pairedName, QObject *parent = 0);
     QBLEService *drv_createService(const QString &uuid, const QString &path) override;
-
+    virtual void refreshInformation() override;
+    virtual QString settingsPage() override;
     Amazfish::Features supportedFeatures() const override;
     Amazfish::DataTypes supportedDataTypes() const override;
     void applyDeviceSetting(Amazfish::Settings s) override;
@@ -119,7 +109,6 @@ private:
     void rescanNextFile();
     void readConfiguration();
     void saveConfiguration();
-    virtual void refreshInformation() override;
 
     QString mPreferredService;
 

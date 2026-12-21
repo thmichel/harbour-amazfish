@@ -881,7 +881,10 @@ void CommunicatorV2::processRegisterMlResp(const QByteArray& payload) {
         }
         emit gfdiReady();
     }
-
+    if (mTimeSyncPending && service == Service::GFDI) {
+        mTimeSyncPending = false;
+        timeSync();
+    }
     // Register callback services
     if (!mState->serviceCallbacks.contains(service))
     {
@@ -1044,7 +1047,7 @@ void CommunicatorV2::registerServices() {
         qDebug() << "Garmin: No device configured";
     }
 
-    registerService(Service::GFDI, (qobject_cast<GarminDevice *>(m_device))->mConfig.preferReliable());
+    registerService(Service::GFDI, (qobject_cast<GarminDevice *>(m_device))->mConfig.preferReliable);
 
     if ((qobject_cast<GarminDevice *>(m_device))->supportedFeatures() &  Amazfish::Feature::FEATURE_SPO2 )
         registerService(Service::RealtimeSpo2, true);
