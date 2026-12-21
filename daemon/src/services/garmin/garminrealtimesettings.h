@@ -80,6 +80,7 @@ public:
     static QByteArray dateChangeRequest(quint32 screenId, quint32 entryId, QDate date);
     GarminSettingsResult describe(const QByteArray &service);
     void requestScreen(quint32 screen);
+    void requestState(quint32 state);
     void requestNextScreen();
     void discoverScreens();
     bool findSettingById(quint32& screenId, quint32& entryId, QString setting);

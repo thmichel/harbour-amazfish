@@ -226,8 +226,9 @@ GarminSettingsResult GarminRealtimeSettings::describe(const QByteArray &service)
                        }
                     }
                 }
-                // Now that screen is received, request the states
-                mCommunicator->sendProtobufRequest(QStringLiteral("REALTIME REQUEST SETTINGS STATE"), stateRequest(screenId));
+                // Now that screen is received, request the states if discovering
+                if (mIsDiscovering)
+                    mCommunicator->sendProtobufRequest(QStringLiteral("REALTIME REQUEST SETTINGS STATE"), stateRequest(screenId));
                 result.screenEntries = screenEntries;
                 result.menuEntries = menuEntries;
                 emit (screenReceived(result));
@@ -302,7 +303,15 @@ GarminSettingsResult GarminRealtimeSettings::describe(const QByteArray &service)
 void GarminRealtimeSettings::requestScreen(quint32 screen)
 {
     qDebug() << Q_FUNC_INFO << "Garmin: Requesting settings screen " << screen;
+    mScreenReceived = false;
     mCommunicator->sendProtobufRequest(QStringLiteral("REALTIME REQUEST SETTINGS SCREEN"), definitionRequest(screen));
+}
+
+void GarminRealtimeSettings::requestState(quint32 state)
+{
+    qDebug() << Q_FUNC_INFO << "Garmin: Requesting state for screen " << state;
+    mStateReceived = false;
+    mCommunicator->sendProtobufRequest(QStringLiteral("REALTIME REQUEST STATE"), stateRequest(state));
 }
 
 void GarminRealtimeSettings::requestNextScreen()
