@@ -379,3 +379,18 @@ void DaemonInterface::saveConfigItems(QVariantMap config) {
     }
     iface->call(QStringLiteral("saveConfigItems"), config);
 }
+
+QVariantList DaemonInterface::requestScreenWithState(int screenId)
+{
+    if (!iface || !iface->isValid()) {
+        return QVariantList();
+    }
+    QDBusReply<QVariantList> reply = iface->call(QStringLiteral("requestScreenWithState"), (int)screenId);
+    QVariantList l;
+    for (auto m :  reply.value())
+    {
+        QVariantMap map = qdbus_cast<QVariantMap>(m);
+        l.append(map);
+    }
+    return l;
+}

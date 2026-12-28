@@ -31,7 +31,6 @@ struct GarminSettingsResult;
 // There is no GUI for setting these values yet, so we will set some sensible defaults
 // These defaults can be overridden in the individual device files.
 
-
 struct GarminDeviceConfig {
     bool preferReliable = false;
     bool downloadData = true;
@@ -49,10 +48,10 @@ public:
     Amazfish::Features supportedFeatures() const override;
     Amazfish::DataTypes supportedDataTypes() const override;
     void applyDeviceSetting(Amazfish::Settings s) override;
+    QVariantList requestScreenWithState(int screenId) override;
     void applyUserProfileSettings(const GarminSettingsResult& r);
     QVariantMap supportedConfigItems() override;
     void saveConfigItems(QVariantMap config) override;
-    QList<QVariantMap> supportedRealtimeItems(quint32 screenId);
     QString deviceType() const override;
     void setPaired() {m_pairing = false;};
     bool isPairing() {return m_pairing;};
@@ -94,7 +93,6 @@ public slots:
     void onMusicControlCommand(quint8 command);
     void onRealtimeSettingsReceived (QByteArray& settings);
     void onGfdiReady();
-    void requestScreen(quint32 screenId);
 
 
 signals:
@@ -132,5 +130,6 @@ private:
     int mRescanScanned = 0;
     int mRescanSaved = 0;
 };
+
 
 #endif // GARMIN_DEVICE__H

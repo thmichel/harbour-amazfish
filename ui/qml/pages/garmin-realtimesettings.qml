@@ -3,10 +3,12 @@ import uk.co.piggz.amazfish 1.0
 import "../components"
 import "../components/platform"
 
+
 PagePL {
     id: garminsettings
-    title: qsTr("Garmin settings")
+    title: qsTr("Garmin Realtime Settings")
     property bool _ready: false
+    property int screenId: 0
 
     Column {
         id: column
@@ -16,49 +18,43 @@ PagePL {
         spacing: styler.themePaddingLarge
 
         SectionHeaderPL {
-            text: qsTr("Protocol Settings")
-        }
-        TextSwitchPL {
-            id: chkDownloadData
-            width: parent.width
-            text: qsTr("Save downloaded activity files")
-        }
-        TextSwitchPL {
-            id: chkKeepData
-            width: parent.width
-            text: qsTr("Keep downloaded activity files on device")
-        }
-        TextSwitchPL {
-            id: chkPreferMLR
-            width: parent.width
-            text: qsTr("Use Multilik Reliable Protocol")
-        }
-        ButtonPL {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: qsTr("Save Settings")
-            onClicked: {
-                saveSettings();
-                app.pages.pop();
-            }
+            text: qsTr("Settings")
         }
     }
 
 
     Component.onCompleted: {
-        var settings = DaemonInterfaceInstance.supportedConfigItems()
-        chkDownloadData.checked =  settings["DownloadData"]
-        chkKeepData.checked = settings["KeepDataOnDevice"]
-        chkPreferMLR.checked = settings["PreferReliable"]
-
+        getItems()
         _ready = true;
       }
 
     function saveSettings() {
         var newSettings = {}
-        newSettings["DownloadData"] = chkDownloadData.checked
-        newSettings["KeepDataOnDevice"] = chkKeepData.checked
-        newSettings["PreferReliable"] = chkPreferMLR.checked
-        DaemonInterfaceInstance.saveConfigItems(newSettings)
     }
 
+    function getItems() {
+        var settings = DaemonInterfaceInstance.requestScreenWithState(screenId);
+        for (var i in settings)
+        {
+            var target
+            var comp
+            if (settings[i]["Type"] === "Menu")
+            {
+                target = 'app.pages.push(Qt.resolvedUrl("garmin-realtimesettings.qml"), { screenId: ' + settings[i]["Sub"] + ' })'
+                comp = Qt.createQmlObject('import QtQuick 2.0; import "../components"; import "../components/platform"; ButtonPL { onClicked:' + target +' }',column)
+                comp.text = settings[i]["Label"]
+                comp.width = column.width;
+            }
+
+            if (settings[i]["Type"] === "Switch")
+            {
+                target = 'app.pages.push(Qt.resolvedUrl("garmin-realtimesettings.qml"), { screenId: ' + settings[i]["Sub"] + ' })'
+                comp = Qt.createQmlObject('import QtQuick 2.0; import "../components"; import "../components/platform"; TextSwitchPL {  }',column)
+                comp.text = settings[i]["Label"]
+                comp.checked = settings[i]["Value"]
+                comp.width = column.width;
+
+            }
+        }
+    }
 }

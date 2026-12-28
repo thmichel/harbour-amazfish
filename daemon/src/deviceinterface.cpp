@@ -978,6 +978,7 @@ QString DeviceInterface::settingsPage()
     if (m_device) {
         return m_device->settingsPage();
     }
+    return QString();
 }
 
 QString DeviceInterface::information(int i)
@@ -1237,6 +1238,14 @@ void DeviceInterface::saveConfigItems(QVariantMap config)
     if (m_device) {
         m_device->saveConfigItems(config);
     }
+}
+
+QVariantList DeviceInterface::requestScreenWithState(int screenId)
+{
+    if (m_device) {
+        return  m_device->requestScreenWithState(screenId);
+    }
+    return QVariantList();
 }
 
 bool DeviceInterface::supportsFeature(int f){

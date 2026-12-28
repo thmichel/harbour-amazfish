@@ -55,6 +55,7 @@ public:
     Q_INVOKABLE void immediateAlert(int level);
     Q_INVOKABLE QVariantMap supportedConfigItems();
     Q_INVOKABLE void saveConfigItems(QVariantMap config);
+    Q_INVOKABLE QVariantList requestScreenWithState(int screenId);
 
 public slots:
     void pair(const QString &name, const QString &deviceType, const QString &address);
@@ -89,7 +90,6 @@ private:
     int m_connectionStateChangedCount;
 
     bool operationRunning();
-
 };
 
 #endif // DAEMONINTERFACE_H

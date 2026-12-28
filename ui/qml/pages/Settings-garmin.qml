@@ -35,6 +35,13 @@ PagePL {
         }
         ButtonPL {
             anchors.horizontalCenter: parent.horizontalCenter
+            text: qsTr("Realtime Settings")
+            onClicked: {
+                app.pages.push(Qt.resolvedUrl("garmin-realtimesettings.qml"), { screenId: 36352 })
+            }
+        }
+        ButtonPL {
+            anchors.horizontalCenter: parent.horizontalCenter
             text: qsTr("Save Settings")
             onClicked: {
                 saveSettings();

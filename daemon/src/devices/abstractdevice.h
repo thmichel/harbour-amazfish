@@ -78,6 +78,7 @@ public:
     virtual QStringList supportedDisplayItems() const;
     virtual QVariantMap supportedConfigItems();
     virtual void saveConfigItems(QVariantMap config);
+    virtual QVariantList requestScreenWithState(int screenId);
     virtual void immediateAlert(int level);
     virtual void requestManualHeartrate() const;
     virtual AbstractActivitySummaryParser* activitySummaryParser() const;
@@ -115,5 +116,7 @@ private:
 
 
 };
+
+Q_DECLARE_METATYPE(QList<QVariantMap>)
 
 #endif

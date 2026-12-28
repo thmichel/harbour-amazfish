@@ -7,7 +7,7 @@
 #include <QFileSystemWatcher>
 #include <QTextStream>
 
-//#define LOGGING_ENABLED
+#define LOGGING_ENABLED
 
 const quint32 SMART_REALTIME_SETTINGS = 42;
 const char *LOCALE = "en_US";
@@ -159,12 +159,14 @@ GarminSettingsResult GarminRealtimeSettings::describe(const QByteArray &service)
     QList<GarminSettingsScreenEntry> screenEntries;
     QList<GarminSettingsMenuEntry> menuEntries;
     GarminSettingsResult result;
-
     for (const GarminSettingsField &f : GarminSettingsFieldList(service)) {
         const QByteArray def = getByteArray(f.data, 2);
         quint32 screenId = getInt(def, 1);
         result.id = screenId;
         if (f.num == 9) { // InitResponse
+#ifdef LOGGING_ENABLED
+            log(QStringLiteral("Garmin: INIT %1 %2").arg(QString::fromUtf8(getByteArray(f.data, 1)), QString::fromUtf8(getByteArray(f.data, 2))));
+#endif
             qDebug() << Q_FUNC_INFO << QStringLiteral("Garmin: INIT %1 %2").arg(QString::fromUtf8(getByteArray(f.data, 1)), QString::fromUtf8(getByteArray(f.data, 2)));
             result.response = GarminSettingsResponse::INIT;
             if (mIsDiscovering && !mRequested.contains(ROOT_SCREEN) && !mQueue.contains(ROOT_SCREEN))
@@ -198,7 +200,7 @@ GarminSettingsResult GarminRealtimeSettings::describe(const QByteArray &service)
                              .arg(getInt(e.data, 1)).arg(getInt(e.data, 2)).arg(label.text).arg(label.id)
                              .arg(getInt(target, 1)).arg(sub).arg(getInt(target, 3)));
 #endif
-                        if (getInt(target,1) >= 0)  // if target type < 0, nothing to do
+                        //if (getInt(target,1) >= 0)  // if target type < 0, nothing to do
                         {
                             GarminSettingsScreenEntry screen;
                             screen.screenId = screenId;

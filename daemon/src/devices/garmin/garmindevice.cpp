@@ -26,6 +26,7 @@
 #include <QStandardPaths>
 #include <QTextStream>
 #include <QTimer>
+#include <QWaitCondition>
 
 
 const char* UUID_SERVICE_GARMIN_GFDI_V0 = "9b012401-bc30-ce9a-e111-0f67e491abde";
@@ -185,12 +186,6 @@ void GarminDevice::applyUserProfileSettings(const GarminSettingsResult& r)
             }
         }
     }
-}
-
-QList<QVariantMap> GarminDevice::supportedRealtimeItems(quint32 screenId)
-{
-    qDebug() << Q_FUNC_INFO;
-
 }
 
 QVariantMap GarminDevice::supportedConfigItems()
@@ -601,10 +596,67 @@ void GarminDevice::onGfdiReady() {
     if (mRealtimeSettings) mRealtimeSettings->initRequest();
 }
 
-void GarminDevice::requestScreen(quint32 screenId) {
+QVariantList GarminDevice::requestScreenWithState(int screenId) {
     //Requests realtime settings for a given screen ID
-    mRealtimeSettings->requestScreen(screenId);
+    QVariantList items;
+    auto screenConnect = QSharedPointer<QMetaObject::Connection>::create();
+    auto stateConnect = QSharedPointer<QMetaObject::Connection>::create();
+    QEventLoop loop;
+    QTimer::singleShot(3000, &loop, &QEventLoop::quit);
+    if (mRealtimeSettings){
+        mRealtimeSettings->requestScreen(screenId);
+        *screenConnect = connect(mRealtimeSettings.data(),&GarminRealtimeSettings::screenReceived, this,[= , &items, &loop](const GarminSettingsResult& r)
+        {
+            if (r.id != (quint32)screenId) return;
+            QObject::disconnect(*screenConnect);
+            for (auto e: r.screenEntries)
+            {
+                QVariantMap i;
+                i["Screen"] = screenId;
+                i["Id"] = e.id;
+                i["Sub"] = e.sub;
+                if (e.row == RowType::ROW_SINGLE_LINE && e.target.type == TargetType::TYPE_SUBSCREEN) {
+                    i["Type"] = QString("Menu");
+                    i["Label"] = e.label.text;
+                }
+                else if (e.row == RowType::ROW_SWITCH) {
+                    i["Type"] = QString("Switch");
+                    i["Label"] = e.label.text;
+                    i["Value"] = true;
+                }
+                items.append(i);
+            }
+
+            // Now reqest states
+            mRealtimeSettings->requestState(screenId);
+            *stateConnect = connect(mRealtimeSettings.data(),&GarminRealtimeSettings::stateReceived, this,[&](const GarminSettingsResult& s)
+            {
+                if (s.id != (quint32)screenId) return;
+                QObject::disconnect(*stateConnect);
+                for (auto e : s.stateEntries)
+                {
+                    for (auto i : items)
+                    {
+                        if (i.toMap()["Id"] == e.id)
+                        {
+                            if (i.toMap()["Type"] == "Switch")
+                            {
+                                i.toMap()["Value"] = e.swtch.enabled;
+                            }
+                            break;
+                        }
+                    }
+               }
+               loop.quit();
+            });
+        });
+        loop.exec();
+    } else return QVariantList();
+    QObject::disconnect(*screenConnect);
+    QObject::disconnect(*stateConnect);
+    return items;
 }
+
 
 void GarminDevice::fetchData(Amazfish::DataTypes dataTypes)
 {
