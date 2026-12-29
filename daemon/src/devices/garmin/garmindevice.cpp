@@ -598,14 +598,15 @@ void GarminDevice::onGfdiReady() {
 
 QVariantList GarminDevice::requestScreenWithState(int screenId) {
     //Requests realtime settings for a given screen ID
-    QVariantList items;
+    QList<QVariantMap> screenItems;
+    QVariantList finalItems;
     auto screenConnect = QSharedPointer<QMetaObject::Connection>::create();
     auto stateConnect = QSharedPointer<QMetaObject::Connection>::create();
     QEventLoop loop;
     QTimer::singleShot(3000, &loop, &QEventLoop::quit);
     if (mRealtimeSettings){
         mRealtimeSettings->requestScreen(screenId);
-        *screenConnect = connect(mRealtimeSettings.data(),&GarminRealtimeSettings::screenReceived, this,[= , &items, &loop](const GarminSettingsResult& r)
+        *screenConnect = connect(mRealtimeSettings.data(),&GarminRealtimeSettings::screenReceived, this,[&](const GarminSettingsResult& r)
         {
             if (r.id != (quint32)screenId) return;
             QObject::disconnect(*screenConnect);
@@ -618,13 +619,13 @@ QVariantList GarminDevice::requestScreenWithState(int screenId) {
                 if (e.row == RowType::ROW_SINGLE_LINE && e.target.type == TargetType::TYPE_SUBSCREEN) {
                     i["Type"] = QString("Menu");
                     i["Label"] = e.label.text;
+                    screenItems.append(i);
                 }
                 else if (e.row == RowType::ROW_SWITCH) {
                     i["Type"] = QString("Switch");
                     i["Label"] = e.label.text;
-                    i["Value"] = true;
+                    screenItems.append(i);
                 }
-                items.append(i);
             }
 
             // Now reqest states
@@ -633,28 +634,33 @@ QVariantList GarminDevice::requestScreenWithState(int screenId) {
             {
                 if (s.id != (quint32)screenId) return;
                 QObject::disconnect(*stateConnect);
-                for (auto e : s.stateEntries)
+                for (QVariantMap m : screenItems)
                 {
-                    for (auto i : items)
+                    // for each screen entry find state entrey, check for type and add necessary values
+                    for (auto i : s.stateEntries)
                     {
-                        if (i.toMap()["Id"] == e.id)
+                        if (m["Id"] == i.id)
                         {
-                            if (i.toMap()["Type"] == "Switch")
+                            if (m["Type"] == "Switch")
                             {
-                                i.toMap()["Value"] = e.swtch.enabled;
+                                m["Value"] = i.swtch.enabled;
                             }
                             break;
                         }
                     }
+
+                    //add result to finalItems
+                    finalItems.append(m);
                }
                loop.quit();
             });
         });
         loop.exec();
-    } else return QVariantList();
+    }
+    // in case we ran into a timeout, disconnect the connections
     QObject::disconnect(*screenConnect);
     QObject::disconnect(*stateConnect);
-    return items;
+    return finalItems;
 }
 
 
