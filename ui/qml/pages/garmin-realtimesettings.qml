@@ -9,6 +9,7 @@ PagePL {
     title: qsTr("Garmin Realtime Settings")
     property bool _ready: false
     property int screenId: 0
+    property var settings: []
 
     Column {
         id: column
@@ -19,7 +20,7 @@ PagePL {
 
         SectionHeaderPL {
             text: qsTr("Settings")
-        }
+                       }
     }
 
 
@@ -33,7 +34,7 @@ PagePL {
     }
 
     function getItems() {
-        var settings = DaemonInterfaceInstance.requestScreenWithState(screenId);
+        settings = DaemonInterfaceInstance.requestScreenWithState(screenId);
         for (var i in settings)
         {
             var target
@@ -46,14 +47,31 @@ PagePL {
                 comp.width = column.width;
             }
 
-            if (settings[i]["Type"] === "Switch")
+            else if (settings[i]["Type"] === "Switch")
             {
-                target = 'app.pages.push(Qt.resolvedUrl("garmin-realtimesettings.qml"), { screenId: ' + settings[i]["Sub"] + ' })'
-                comp = Qt.createQmlObject('import QtQuick 2.0; import "../components"; import "../components/platform"; TextSwitchPL {  }',column)
+                var propertyString = "property int settingsId: " + settings[i]["Id"] + ";"
+                var idString = "id: switch" + settings[i]["Id"] +";"
+                var onClickedString = "onClicked: setValue(switch" + settings[i]["Id"] + ");"
+                comp = Qt.createQmlObject('import QtQuick 2.0; import "../components"; import "../components/platform"; TextSwitchPL {' + idString + propertyString + onClickedString +'}',column)
                 comp.text = settings[i]["Label"]
                 comp.checked = settings[i]["Value"]
-                comp.width = column.width;
+                comp.width = column.width
+            }
+        }
+    }
 
+    function setValue(id)
+    {
+        for (var i in settings)
+        {
+            if ( settings[i]["Id"] === id.settingsId)
+            {
+                if (settings[i]["Type"] === "Switch")
+                {
+                    var values = settings[i]
+                    values["Value"] = id.checked;
+                    DaemonInterfaceInstance.setRealtimeValue(values);
+                }
             }
         }
     }

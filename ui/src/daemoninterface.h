@@ -56,6 +56,7 @@ public:
     Q_INVOKABLE QVariantMap supportedConfigItems();
     Q_INVOKABLE void saveConfigItems(QVariantMap config);
     Q_INVOKABLE QVariantList requestScreenWithState(int screenId);
+    Q_INVOKABLE void setRealtimeValue(QVariantMap value);
 
 public slots:
     void pair(const QString &name, const QString &deviceType, const QString &address);

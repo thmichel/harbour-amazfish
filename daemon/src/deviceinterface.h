@@ -86,6 +86,7 @@ public:
     Q_INVOKABLE QStringList supportedDisplayItems();
     Q_INVOKABLE QVariantMap supportedConfigItems();
     Q_INVOKABLE QVariantList requestScreenWithState(int screenId);
+    Q_INVOKABLE void setRealtimeValue(QVariantMap value);
     Q_INVOKABLE void saveConfigItems(QVariantMap config);
     Q_INVOKABLE void immediateAlert(int level);
 

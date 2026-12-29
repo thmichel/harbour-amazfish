@@ -636,7 +636,7 @@ QVariantList GarminDevice::requestScreenWithState(int screenId) {
                 QObject::disconnect(*stateConnect);
                 for (QVariantMap m : screenItems)
                 {
-                    // for each screen entry find state entrey, check for type and add necessary values
+                    // for each screen entry find state entry, check for type and add necessary values
                     for (auto i : s.stateEntries)
                     {
                         if (m["Id"] == i.id)
@@ -648,7 +648,6 @@ QVariantList GarminDevice::requestScreenWithState(int screenId) {
                             break;
                         }
                     }
-
                     //add result to finalItems
                     finalItems.append(m);
                }
@@ -663,6 +662,11 @@ QVariantList GarminDevice::requestScreenWithState(int screenId) {
     return finalItems;
 }
 
+void GarminDevice::setRealtimeValue(QVariantMap value)
+{
+    QByteArray command = mRealtimeSettings->switchChangeRequest(value["Screen"].toInt(), value["Id"].toInt(), value["Value"].toBool());
+    mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
+}
 
 void GarminDevice::fetchData(Amazfish::DataTypes dataTypes)
 {

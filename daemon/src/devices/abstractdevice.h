@@ -79,6 +79,7 @@ public:
     virtual QVariantMap supportedConfigItems();
     virtual void saveConfigItems(QVariantMap config);
     virtual QVariantList requestScreenWithState(int screenId);
+    virtual void setRealtimeValue(QVariantMap value);
     virtual void immediateAlert(int level);
     virtual void requestManualHeartrate() const;
     virtual AbstractActivitySummaryParser* activitySummaryParser() const;

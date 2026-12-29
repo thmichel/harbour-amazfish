@@ -394,3 +394,11 @@ QVariantList DaemonInterface::requestScreenWithState(int screenId)
     }
     return l;
 }
+
+void DaemonInterface::setRealtimeValue(QVariantMap value)
+{
+    if (!iface || !iface->isValid()) {
+        return;
+    }
+    iface->call(QStringLiteral("setRealtimeValue"), value);
+}

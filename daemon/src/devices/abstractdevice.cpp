@@ -235,6 +235,11 @@ QVariantList AbstractDevice::requestScreenWithState(int screenId)
     return QVariantList();
 }
 
+void AbstractDevice::setRealtimeValue(QVariantMap value)
+{
+    Q_UNUSED(value)
+}
+
 void AbstractDevice::immediateAlert(int level) {
     qDebug() << Q_FUNC_INFO << level;
 }

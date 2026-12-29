@@ -1248,6 +1248,13 @@ QVariantList DeviceInterface::requestScreenWithState(int screenId)
     return QVariantList();
 }
 
+void DeviceInterface::setRealtimeValue(QVariantMap value)
+{
+    if (m_device) {
+        return  m_device->setRealtimeValue(value);
+    }
+}
+
 bool DeviceInterface::supportsFeature(int f){
     bool result = (supportedFeatures() & f);
     //qDebug() << Q_FUNC_INFO << (Amazfish::Feature)f << result;
