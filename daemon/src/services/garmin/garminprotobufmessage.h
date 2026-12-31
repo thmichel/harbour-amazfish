@@ -33,18 +33,16 @@ public:
     {
         mMessageBytes=data;
         mCommunicator=parent;
-        // Gadgetbridge always names the protobuf message (5043) this status answers.
-        mMessageType = MessageId::ProtobufRequest;
     }
 
-    GarminProtobufStatusMessage(Status status, int requestId, int dataOffset, ProtobufChunkStatus chunktatus, ProtobufStatusCode  code, bool sendOutgoing=true);
+    // originalType is the type of the message this status answers: ProtobufRequest or ProtobufResponse.
+    GarminProtobufStatusMessage(MessageId originalType, Status status, int requestId, int dataOffset, ProtobufChunkStatus chunktatus, ProtobufStatusCode  code, bool sendOutgoing=true);
 
 
     QSharedPointer<GarminProtobufStatusMessage> parse();
     int getRequestId() { return mRequestId; };
     int getDataOffset() { return mDataOffset; };
     Status getStatus() { return mStatus; };
-    MessageId getMessageType() {return MessageId::ProtobufResponse; };
     ProtobufChunkStatus getProtobufChunkStatus() { return mProtobufChunkStatus; };
     ProtobufStatusCode getProtobufStatusCode() { return mProtobufStatusCode; };
     bool isOK() {
@@ -75,11 +73,12 @@ public:
         mCommunicator = parent;
     };
     */
-    explicit GarminProtobufMessage( QByteArray data=QByteArray(), CommunicatorV2* parent=nullptr)
+    // An incoming message; type is ProtobufRequest or ProtobufResponse.
+    explicit GarminProtobufMessage(MessageId type, QByteArray data=QByteArray(), CommunicatorV2* parent=nullptr)
     {
         mMessageBytes=data;
         mCommunicator=parent;
-        mMessageType = MessageId::ProtobufRequest;
+        mMessageType = type;
     }
     GarminProtobufMessage(CommunicatorV2* com, int requestId, int dataOffset, int totalProtobufLength, int protobufDataLength, QByteArray messageBytes, bool sendOutgoing = true, MessageId messageType = MessageId::ProtobufRequest);
     void setStatusMessage(QSharedPointer<GarminProtobufStatusMessage> protobufStatusMessage);

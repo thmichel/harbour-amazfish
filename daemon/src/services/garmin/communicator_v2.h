@@ -167,7 +167,7 @@ public:
     void onDownloadRequestStatus(quint8 status, quint8 downloadStatus, qint32 fileSize);
     void onFileTransferDataReceived(const FileTransferDataChunk& chunk);
     void onWeatherRequestReceived(const WeatherRequestMessage& msg);
-    void onProtobufMessageReceived(const QByteArray& data);
+    void onProtobufMessageReceived(MessageId type, const QByteArray& data);
     void onProtobufStatusMessageReceived(const QByteArray& data);
     void onFindPhoneRequest();
     void onFindPhoneCancel();

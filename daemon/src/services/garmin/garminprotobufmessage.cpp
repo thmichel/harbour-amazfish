@@ -33,7 +33,7 @@ QSharedPointer<GarminProtobufMessage> GarminProtobufMessage::parse()
     QByteArray messageBytes = data.mid(14,protobufDataLength);
 
     qDebug() << Q_FUNC_INFO << "Garmin: Protobuf request " << requestID << " total length " << totalProtobufLength << " << data " << messageBytes.toHex();
-    QSharedPointer<GarminProtobufMessage> message = QSharedPointer<GarminProtobufMessage>(new GarminProtobufMessage(mCommunicator, requestID, dataOffset, totalProtobufLength, protobufDataLength, messageBytes, false));
+    QSharedPointer<GarminProtobufMessage> message = QSharedPointer<GarminProtobufMessage>(new GarminProtobufMessage(mCommunicator, requestID, dataOffset, totalProtobufLength, protobufDataLength, messageBytes, false, mMessageType));
 
     // Gadgetbridge gives every incoming protobuf message a status. For an incomplete
     // chunk that status names the request id and the offset, so the watch keeps the
@@ -42,7 +42,7 @@ QSharedPointer<GarminProtobufMessage> GarminProtobufMessage::parse()
     // For a complete message Gadgetbridge sends the generic ACK here; handlers
     // replace it once the message is parsed.
     QSharedPointer<GarminProtobufStatusMessage> statusMessage = QSharedPointer<GarminProtobufStatusMessage>(
-        new GarminProtobufStatusMessage(Status::Ack, requestID, dataOffset, ProtobufChunkStatus::KEPT, ProtobufStatusCode::NO_ERROR));
+        new GarminProtobufStatusMessage(mMessageType, Status::Ack, requestID, dataOffset, ProtobufChunkStatus::KEPT, ProtobufStatusCode::NO_ERROR));
     message->setStatusMessage(statusMessage);
     return message;
 }
@@ -131,10 +131,10 @@ QByteArray GarminProtobufMessage::getAckByteStream() {
     qDebug()<< Q_FUNC_INFO << "Garmin: status message is " << mStatusMessage->getOutgoingMessage().toHex();
     return mStatusMessage->getOutgoingMessage();
 }
-GarminProtobufStatusMessage::GarminProtobufStatusMessage(Status status, int requestId, int dataOffset, ProtobufChunkStatus chunkStatus, ProtobufStatusCode  code, bool sendoutgoing)
+GarminProtobufStatusMessage::GarminProtobufStatusMessage(MessageId originalType, Status status, int requestId, int dataOffset, ProtobufChunkStatus chunkStatus, ProtobufStatusCode  code, bool sendoutgoing)
 {
     qDebug() << Q_FUNC_INFO;
-    mMessageType = MessageId::ProtobufRequest;
+    mMessageType = originalType;
     mStatus = status;
     mRequestId=requestId;
     mDataOffset=dataOffset;
@@ -155,6 +155,7 @@ QSharedPointer<GarminProtobufStatusMessage> GarminProtobufStatusMessage::parse()
         return QSharedPointer<GarminProtobufStatusMessage>();
     }
 
+    const MessageId originalType = (MessageId)u16le(mMessageBytes, 0);
     Status status = (Status)mMessageBytes.data()[2];
 
     const quint16 requestId = u16le(mMessageBytes, 3);
@@ -165,7 +166,7 @@ QSharedPointer<GarminProtobufStatusMessage> GarminProtobufStatusMessage::parse()
     ProtobufStatusCode error = (ProtobufStatusCode)s;
     qDebug() << Q_FUNC_INFO << "Garmin: Processing protobuf status message " << (char)status  << "#" <<  requestId<< "status " << (char)error;
 
-    QSharedPointer<GarminProtobufStatusMessage> statusMessage = QSharedPointer<GarminProtobufStatusMessage>( new GarminProtobufStatusMessage(status, requestId, dataOffset, protobufStatus, error, true));
+    QSharedPointer<GarminProtobufStatusMessage> statusMessage = QSharedPointer<GarminProtobufStatusMessage>( new GarminProtobufStatusMessage(originalType, status, requestId, dataOffset, protobufStatus, error, true));
     if (!statusMessage.isNull())
         qDebug() << Q_FUNC_INFO << "Garmin: Processing protobuf status message " << statusMessage  << "#" <<  getRequestId() << "status " <<  statusMessage->getProtobufChunkStatus() << " error=" << statusMessage->getProtobufStatusCode();
     return statusMessage;

@@ -207,7 +207,8 @@ QSharedPointer<GarminProtobufMessage> ProtobufHandler::processIncoming(QSharedPo
              qDebug() << Q_FUNC_INFO << "Garmin: Add ACK with No error";
 
              QSharedPointer<GarminProtobufStatusMessage> statusMessage = QSharedPointer<GarminProtobufStatusMessage>
-                     (new GarminProtobufStatusMessage( Status::Ack,
+                     (new GarminProtobufStatusMessage(message->getMessageType(),
+                                                  Status::Ack,
                                                   message->getRequestId(),
                                                   message->getDataOffset(),
                                                   ProtobufChunkStatus::KEPT,
@@ -217,7 +218,8 @@ QSharedPointer<GarminProtobufMessage> ProtobufHandler::processIncoming(QSharedPo
             } else {
              qDebug() << Q_FUNC_INFO << "Garmin: Add ACK with Unknown Request ID";
              QSharedPointer<GarminProtobufStatusMessage> statusMessage = QSharedPointer<GarminProtobufStatusMessage>
-                     (new GarminProtobufStatusMessage(Status::Ack,
+                     (new GarminProtobufStatusMessage(message->getMessageType(),
+                                                  Status::Ack,
                                                   message->getRequestId(),
                                                   message->getDataOffset(),
                                                   ProtobufChunkStatus::DISCARDED,

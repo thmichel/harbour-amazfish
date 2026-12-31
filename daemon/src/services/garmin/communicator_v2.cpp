@@ -554,7 +554,7 @@ void CommunicatorV2::sendProtobufResponse(const QByteArray& protobufPayload, qui
     sendMessage("PROTOBUF RESPONSE", reply->getOutgoingMessage());
 }
 
-void CommunicatorV2::onProtobufMessageReceived( const QByteArray& data)
+void CommunicatorV2::onProtobufMessageReceived(MessageId type, const QByteArray& data)
 {
     qDebug() << Q_FUNC_INFO;
     /*
@@ -564,7 +564,7 @@ void CommunicatorV2::onProtobufMessageReceived( const QByteArray& data)
     and finally we send the followup.
      */
     QSharedPointer<GarminProtobufMessage> followup=QSharedPointer<GarminProtobufMessage>();
-    QSharedPointer<GarminProtobufMessage> message=QSharedPointer<GarminProtobufMessage>(new GarminProtobufMessage(data, this));
+    QSharedPointer<GarminProtobufMessage> message=QSharedPointer<GarminProtobufMessage>(new GarminProtobufMessage(type, data, this));
     QSharedPointer<GarminProtobufMessage> parsed = message->parse();
     followup = mProtobufHandler->processIncoming(parsed);
     qDebug() << Q_FUNC_INFO << "Garmin: Sendig Ackbytestream " << parsed->getAckByteStream().toHex();
@@ -574,7 +574,7 @@ void CommunicatorV2::onProtobufMessageReceived( const QByteArray& data)
         // protobuf messages now get a protobuf status from the parse, which
         // is what makes the watch send the next chunk.
         QByteArray ack;
-        writeU16le(ack, quint16(MessageId::ProtobufRequest));
+        writeU16le(ack, quint16(type));
         ack.append(char(Status::Ack));
         statusStream = wrapInGfdiEnvelope(MessageId::Response, ack);
     }
