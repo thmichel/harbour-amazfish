@@ -42,6 +42,7 @@ PagePL {
             var propertyString = "property int settingsId: " + settings[i]["Id"] + ";"
             var idString
             var onClickedString
+            var indexString
             if (settings[i]["Type"] === "Menu")
             {
                 target = 'app.pages.push(Qt.resolvedUrl("garmin-realtimesettings.qml"), { screenId: ' + settings[i]["Sub"] + ' })'
@@ -70,16 +71,18 @@ PagePL {
 
                 }
                 labelString = labelString + "}"
-                comp = Qt.createQmlObject('import QtQuick 2.0; import "../components"; import "../components/platform"; ComboBoxPL {' + idString + propertyString + labelString + onClickedString + ' }',column)
+                indexString = "currentIndex: " + settings[i]["Value"] + ";"
+                comp = Qt.createQmlObject('import QtQuick 2.0; import "../components"; import "../components/platform"; ComboBoxPL {' + idString + propertyString + labelString + indexString + onClickedString + ' }',column)
                 comp.label = settings[i]["Label"]
                 comp.width = column.width;
-                comp.currentIndex = settings[i]["Value"]
+                //comp.currentIndex = settings[i]["Value"]
             }
         }
     }
 
     function setValue(id)
     {
+        if (!_ready) return;
         var values
         for (var i in settings)
         {

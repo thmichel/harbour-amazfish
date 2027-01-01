@@ -273,7 +273,8 @@ GarminSettingsResult GarminRealtimeSettings::describe(const QByteArray &service)
         } else if (f.num == 6) {
             qDebug() << Q_FUNC_INFO << QStringLiteral("Garmin: CHANGE RESPONSE %1").arg(QString::fromLatin1(f.data.toHex()));
             result.response = GarminSettingsResponse::CHANGE_RESPONSE;
-            if (getInt(f.data,1) != 0) emit errorReceived(tr("Configuration change failed"));
+            if (getInt(f.data,1,0) != 0) emit errorReceived(tr("Configuration change failed"));
+            else emit errorReceived(tr("Configuration change successful"));
         } else if (f.num == 7) {
             qDebug() << Q_FUNC_INFO <<  QStringLiteral("Garmin: CHANGE NOTIFICATION");
             result.response = GarminSettingsResponse::CHANGE_NOTIFICATION;

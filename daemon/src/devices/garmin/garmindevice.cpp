@@ -637,6 +637,11 @@ QVariantList GarminDevice::requestScreenWithState(int screenId) {
                     i["Options"] = options;
                     screenItems.append(i);
                 }
+                else if (e.row == RowType::ROW_DOUBLE_LINE && e.target.type == TargetType::TYPE_DATE) {
+                    i["Type"] = QString("Date");
+                    i["Label"] = e.label.text;
+                    screenItems.append(i);
+                }
             }
 
             // Now reqest states
@@ -683,7 +688,7 @@ void GarminDevice::setRealtimeValue(QVariantMap value)
     if (type == "Switch")
         command = mRealtimeSettings->switchChangeRequest(value["Screen"].toInt(), value["Id"].toInt(), value["Value"].toBool());
     else if (type == "Listbox")
-        command = mRealtimeSettings->optionChangeRequest(value["Screen"].toInt(), value["Id"].toInt(), value["Value"].toBool());
+        command = mRealtimeSettings->optionChangeRequest(value["Screen"].toInt(), value["Id"].toInt(), value["Value"].toInt());
     mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
 }
 
