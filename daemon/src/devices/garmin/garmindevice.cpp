@@ -450,6 +450,7 @@ QBLEService *GarminDevice::drv_createService(const QString &uuid, const QString 
         if (!mRealtimeSettings)
         {
             mRealtimeSettings = QSharedPointer<GarminRealtimeSettings>(new GarminRealtimeSettings(com.data()));
+            connect (mRealtimeSettings.data(), &GarminRealtimeSettings::errorReceived, this, &GarminDevice::message);
         }
         // A fresh communicator knows nothing about weather yet. Hand it what
         // we already have, so HttpService requests are answered right away.

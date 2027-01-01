@@ -90,6 +90,7 @@ public:
 signals:
     void screenReceived(const GarminSettingsResult& r);
     void stateReceived(const GarminSettingsResult& r);
+    void errorReceived(const QString r);
 
 private:
     QList<quint32> mQueue;
