@@ -677,7 +677,12 @@ QVariantList GarminDevice::requestScreenWithState(int screenId) {
 
 void GarminDevice::setRealtimeValue(QVariantMap value)
 {
-    QByteArray command = mRealtimeSettings->switchChangeRequest(value["Screen"].toInt(), value["Id"].toInt(), value["Value"].toBool());
+    QByteArray command;
+    QString type = value["Type"].toString();
+    if (type == "Switch")
+        command = mRealtimeSettings->switchChangeRequest(value["Screen"].toInt(), value["Id"].toInt(), value["Value"].toBool());
+    else if (type == "Listbox")
+        command = mRealtimeSettings->optionChangeRequest(value["Screen"].toInt(), value["Id"].toInt(), value["Value"].toBool());
     mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
 }
 
