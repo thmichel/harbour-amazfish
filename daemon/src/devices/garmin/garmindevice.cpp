@@ -626,6 +626,16 @@ QVariantList GarminDevice::requestScreenWithState(int screenId) {
                     i["Label"] = e.label.text;
                     screenItems.append(i);
                 }
+                else if (e.row == RowType::ROW_DOUBLE_LINE && e.target.type == TargetType::TYPE_LIST) {
+                    i["Type"] = QString("Listbox");
+                    i["Label"] = e.label.text;
+                    QStringList options;
+                    for (auto s : e.target.selectionOptions.row) {
+                        options.append(s.title.text);
+                    }
+                    i["Options"] = options;
+                    screenItems.append(i);
+                }
             }
 
             // Now reqest states
@@ -644,6 +654,9 @@ QVariantList GarminDevice::requestScreenWithState(int screenId) {
                             if (m["Type"] == "Switch")
                             {
                                 m["Value"] = i.swtch.enabled;
+                            }
+                            else if (m["Type"] == "Listbox") {
+                                m["Value"] = i.summary.valueList.index;
                             }
                             break;
                         }

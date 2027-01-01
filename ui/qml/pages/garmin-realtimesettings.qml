@@ -39,6 +39,9 @@ PagePL {
         {
             var target
             var comp
+            var propertyString
+            var idString
+            var onClickedString
             if (settings[i]["Type"] === "Menu")
             {
                 target = 'app.pages.push(Qt.resolvedUrl("garmin-realtimesettings.qml"), { screenId: ' + settings[i]["Sub"] + ' })'
@@ -46,16 +49,33 @@ PagePL {
                 comp.text = settings[i]["Label"]
                 comp.width = column.width;
             }
-
             else if (settings[i]["Type"] === "Switch")
             {
-                var propertyString = "property int settingsId: " + settings[i]["Id"] + ";"
-                var idString = "id: switch" + settings[i]["Id"] +";"
-                var onClickedString = "onClicked: setValue(switch" + settings[i]["Id"] + ");"
+                propertyString = "property int settingsId: " + settings[i]["Id"] + ";"
+                idString = "id: switch" + settings[i]["Id"] +";"
+                onClickedString = "onClicked: setValue(switch" + settings[i]["Id"] + ");"
                 comp = Qt.createQmlObject('import QtQuick 2.0; import "../components"; import "../components/platform"; TextSwitchPL {' + idString + propertyString + onClickedString +'}',column)
                 comp.text = settings[i]["Label"]
                 comp.checked = settings[i]["Value"]
                 comp.width = column.width
+            }
+            else if (settings[i]["Type"] === "Listbox")
+            {
+                idString = "id: listbox" + settings[i]["Id"] +";"
+                //onClickedString = "onClicked: setValue(switch" + settings[i]["Id"] + ");"
+
+                var labelString = "model: ListModel {"
+                for (var item in settings[i]["Options"])
+                {
+                    //labelString = labelString + 'ListElement { itemText: "' + item + " " + settings[i][item] + '" }'
+                    labelString = labelString + 'ListElement { itemText: "' + settings[i]["Options"][item]  + '" }'
+
+                }
+                labelString = labelString + "}"
+                comp = Qt.createQmlObject('import QtQuick 2.0; import "../components"; import "../components/platform"; ComboBoxPL {' + idString + labelString +' }',column)
+                comp.label = settings[i]["Label"]
+                comp.width = column.width;
+                comp.currentIndex = settings[i]["Value"]
             }
         }
     }
