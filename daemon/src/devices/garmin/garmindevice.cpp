@@ -617,7 +617,7 @@ QVariantList GarminDevice::requestScreenWithState(int screenId) {
                 i["Screen"] = screenId;
                 i["Id"] = e.id;
                 i["Sub"] = e.sub;
-                if (e.row == RowType::ROW_SINGLE_LINE && e.target.type == TargetType::TYPE_SUBSCREEN) {
+                if ((e.row == RowType::ROW_SINGLE_LINE || e.row == RowType::ROW_DOUBLE_LINE) && e.target.type == TargetType::TYPE_SUBSCREEN) {
                     i["Type"] = QString("Menu");
                     i["Label"] = e.label.text;
                     screenItems.append(i);
