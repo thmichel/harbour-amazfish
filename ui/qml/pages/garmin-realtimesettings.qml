@@ -9,8 +9,8 @@ PagePL {
     title: qsTr("Garmin Realtime Settings")
     property bool _ready: false
     property int screenId: 0
+    property string screenTitle: qsTr("Realtime Settings")
     property var settings: []
-
     Column {
         id: column
         width: parent.width
@@ -19,8 +19,8 @@ PagePL {
         spacing: styler.themePaddingLarge
 
         SectionHeaderPL {
-            text: qsTr("Settings")
-                       }
+            text: screenTitle
+        }
     }
 
 
@@ -45,10 +45,11 @@ PagePL {
             var indexString
             if (settings[i]["Type"] === "Menu")
             {
-                target = 'app.pages.push(Qt.resolvedUrl("garmin-realtimesettings.qml"), { screenId: ' + settings[i]["Sub"] + ' })'
+                target = 'app.pages.push(Qt.resolvedUrl("garmin-realtimesettings.qml"), { screenId: ' + settings[i]["Sub"] + ', screenTitle: "' + settings[i]["Label"] + '" })'
                 comp = Qt.createQmlObject('import QtQuick 2.0; import "../components"; import "../components/platform"; ButtonPL { onClicked:' + target +' }',column)
                 comp.text = settings[i]["Label"]
-                comp.width = column.width;
+                comp.width = column.width - 2 * styler.themePaddingLarge;
+                comp.anchors.horizontalCenter = column.horizontalCenter
             }
             else if (settings[i]["Type"] === "Switch")
             {
@@ -57,7 +58,7 @@ PagePL {
                 comp = Qt.createQmlObject('import QtQuick 2.0; import "../components"; import "../components/platform"; TextSwitchPL {' + idString + propertyString + onClickedString + '}',column)
                 comp.text = settings[i]["Label"]
                 comp.checked = settings[i]["Value"]
-                comp.width = column.width
+                comp.width = column.width - 2 * styler.themePaddingLarge
             }
             else if (settings[i]["Type"] === "Listbox")
             {
@@ -74,8 +75,27 @@ PagePL {
                 indexString = "currentIndex: " + settings[i]["Value"] + ";"
                 comp = Qt.createQmlObject('import QtQuick 2.0; import "../components"; import "../components/platform"; ComboBoxPL {' + idString + propertyString + labelString + indexString + onClickedString + ' }',column)
                 comp.label = settings[i]["Label"]
-                comp.width = column.width;
-                //comp.currentIndex = settings[i]["Value"]
+                comp.width = column.width - 2 * styler.themePaddingLarge;
+            }
+            else if (settings[i]["Type"] === "Date")
+            {
+                idString = "id: date" + settings[i]["Id"] +";"
+                var lbl = Qt.createQmlObject('import QtQuick 2.0; import "../components"; import "../components/platform"; LabelPL {}',column)
+                lbl.text = settings[i]["Label"]
+                lbl.anchors.horizontalCenter = column.horizontalCenter
+                var year = settings[i]["ValueYear"];
+                var month = settings[i]["ValueMonth"] < 10 ? "0" + settings[i]["ValueMonth"] : settings[i]["ValueMonth"]
+                var day = settings[i]["ValueDay"] < 10 ? "0" + settings[i]["ValueDay"] : settings[i]["ValueDay"]
+                var date = new Date(settings[i]["ValueYear"], settings[i]["ValueMonth"] - 1, settings[i]["ValueDay"]);
+                var datePropertyString = 'property date d: "' + year + '-' + month + '-' + day + '";'
+                var pickerString = 'Component {id: pickerComponent' + settings[i]["Id"] + '; DatePickerDialogPL {}}'
+                var actionString = 'dialog.accepted.connect(function() { d = dialog.date; setValue(date' + settings[i]["Id"] + ')})'
+                var dialogString = 'var dialog = app.pages.push(pickerComponent' + settings[i]["Id"] +', {date: d});'
+                onClickedString = 'onClicked: {' + dialogString + actionString + '} ' + pickerString
+                comp = Qt.createQmlObject('import QtQuick 2.0; import "../components"; import "../components/platform"; ButtonPL {' + idString + propertyString + datePropertyString + onClickedString + '}',column)
+                comp.text =  date.toLocaleDateString();
+                comp.width = column.width - 2 * styler.themePaddingLarge;
+                comp.anchors.horizontalCenter = column.horizontalCenter
             }
         }
     }
@@ -98,6 +118,15 @@ PagePL {
                 {
                     values = settings[i]
                     values["Value"] = id.currentIndex;
+                    DaemonInterfaceInstance.setRealtimeValue(values);
+                }
+                else if (settings[i]["Type"] === "Date")
+                {
+                    values = settings[i]
+                    id.text = id.d.toLocaleDateString();
+                    values["ValueDay"] = id.d.getDate();
+                    values["ValueMonth"] = id.d.getMonth()+1;
+                    values["ValueYear"] = id.d.getFullYear();
                     DaemonInterfaceInstance.setRealtimeValue(values);
                 }
             }

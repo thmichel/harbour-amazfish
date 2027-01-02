@@ -655,20 +655,32 @@ QVariantList GarminDevice::requestScreenWithState(int screenId) {
                     // for each screen entry find state entry, check for type and add necessary values
                     for (auto i : s.stateEntries)
                     {
-                        if (m["Id"] == i.id)
+
+                        if (m["Id"] == i.id )
                         {
+                            if (i.state == 1) // hidden
+                                break;
                             if (m["Type"] == "Switch")
                             {
                                 m["Value"] = i.swtch.enabled;
+                                finalItems.append(m);
                             }
                             else if (m["Type"] == "Listbox") {
                                 m["Value"] = i.summary.valueList.index;
+                                finalItems.append(m);
+                            }
+                            else if (m["Type"] == "Date") {
+                                m["ValueDay"] = i.summary.valueDate.currentDate.day;
+                                m["ValueMonth"] = i.summary.valueDate.currentDate.month;
+                                m["ValueYear"] = i.summary.valueDate.currentDate.year;
+                                finalItems.append(m);
+                            }
+                            else if (m["Type"] == "Menu") {
+                                finalItems.append(m);
                             }
                             break;
                         }
                     }
-                    //add result to finalItems
-                    finalItems.append(m);
                }
                loop.quit();
             });
@@ -689,6 +701,12 @@ void GarminDevice::setRealtimeValue(QVariantMap value)
         command = mRealtimeSettings->switchChangeRequest(value["Screen"].toInt(), value["Id"].toInt(), value["Value"].toBool());
     else if (type == "Listbox")
         command = mRealtimeSettings->optionChangeRequest(value["Screen"].toInt(), value["Id"].toInt(), value["Value"].toInt());
+    else if (type == "Date")
+    {
+        QDate d;
+        d.setDate(value["ValueYear"].toInt(),value["ValueMonth"].toInt(),value["ValueDay"].toInt());
+        command = mRealtimeSettings->dateChangeRequest(value["Screen"].toInt(), value["Id"].toInt(), d);
+    }
     mCommunicator->sendProtobufRequest("REALTIME SETTINGS CHANGE", command);
 }
 
