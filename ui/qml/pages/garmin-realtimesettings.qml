@@ -20,11 +20,13 @@ PagePL {
         spacing: styler.themePaddingLarge
 
         SectionHeaderPL {
+            id: sectionHeader
             text: qsTr("Loading...")
         }
     }
 
     onPageStatusActive: {
+        _ready = false;
         getItems()
         _ready = true;
       }
@@ -35,6 +37,11 @@ PagePL {
 
     function getItems() {
         settings = DaemonInterfaceInstance.requestScreenWithState(screenId);
+        if (settings.length === 0)
+        {
+            sectionHeader.text = qsTr("Nothing to display")
+            return
+        }
         for (var c in column.children)
             column.children[c].destroy();
         for (var i in settings)
@@ -57,7 +64,7 @@ PagePL {
             {
                 target = 'app.pages.push(Qt.resolvedUrl("garmin-realtimesettings.qml"), { screenId: ' + settings[i]["Sub"] + ', screenTitle: "' + settings[i]["Label"] + '" })'
                 comp = Qt.createQmlObject('import QtQuick 2.0; import "../components"; import "../components/platform"; ButtonPL { onClicked:' + target +' }',column)
-                comp.text = settings[i]["Label"] + "("  + settings[i]["SubLabel"] + ")"
+                comp.text = settings[i]["Label"] + " ("  + settings[i]["SubLabel"] + ")"
                 comp.width = column.width - 2 * styler.themePaddingLarge;
                 comp.anchors.horizontalCenter = column.horizontalCenter
             }
