@@ -617,8 +617,13 @@ QVariantList GarminDevice::requestScreenWithState(int screenId) {
                 i["Screen"] = screenId;
                 i["Id"] = e.id;
                 i["Sub"] = e.sub;
-                if ((e.row == RowType::ROW_SINGLE_LINE || e.row == RowType::ROW_DOUBLE_LINE) && e.target.type == TargetType::TYPE_SUBSCREEN) {
+                if (e.row == RowType::ROW_SINGLE_LINE && e.target.type == TargetType::TYPE_SUBSCREEN) {
                     i["Type"] = QString("Menu");
+                    i["Label"] = e.label.text;
+                    screenItems.append(i);
+                }
+                if (e.row == RowType::ROW_DOUBLE_LINE && e.target.type == TargetType::TYPE_SUBSCREEN) {
+                    i["Type"] = QString("MenuWithState");
                     i["Label"] = e.label.text;
                     screenItems.append(i);
                 }
@@ -676,6 +681,10 @@ QVariantList GarminDevice::requestScreenWithState(int screenId) {
                                 finalItems.append(m);
                             }
                             else if (m["Type"] == "Menu") {
+                                finalItems.append(m);
+                            }
+                            else if (m["Type"] == "MenuWithState") {
+                                m["SubLabel"] = i.summary.title.text;
                                 finalItems.append(m);
                             }
                             break;

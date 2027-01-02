@@ -6,11 +6,12 @@ import "../components/platform"
 
 PagePL {
     id: garminsettings
-    title: qsTr("Garmin Realtime Settings")
     property bool _ready: false
     property int screenId: 0
     property string screenTitle: qsTr("Realtime Settings")
     property var settings: []
+
+    title: screenTitle
     Column {
         id: column
         width: parent.width
@@ -19,12 +20,11 @@ PagePL {
         spacing: styler.themePaddingLarge
 
         SectionHeaderPL {
-            text: screenTitle
+            text: qsTr("Loading...")
         }
     }
 
-
-    Component.onCompleted: {
+    onPageStatusActive: {
         getItems()
         _ready = true;
       }
@@ -35,6 +35,8 @@ PagePL {
 
     function getItems() {
         settings = DaemonInterfaceInstance.requestScreenWithState(screenId);
+        for (var c in column.children)
+            column.children[c].destroy();
         for (var i in settings)
         {
             var target
@@ -48,6 +50,14 @@ PagePL {
                 target = 'app.pages.push(Qt.resolvedUrl("garmin-realtimesettings.qml"), { screenId: ' + settings[i]["Sub"] + ', screenTitle: "' + settings[i]["Label"] + '" })'
                 comp = Qt.createQmlObject('import QtQuick 2.0; import "../components"; import "../components/platform"; ButtonPL { onClicked:' + target +' }',column)
                 comp.text = settings[i]["Label"]
+                comp.width = column.width - 2 * styler.themePaddingLarge;
+                comp.anchors.horizontalCenter = column.horizontalCenter
+            }
+            if (settings[i]["Type"] === "MenuWithState")
+            {
+                target = 'app.pages.push(Qt.resolvedUrl("garmin-realtimesettings.qml"), { screenId: ' + settings[i]["Sub"] + ', screenTitle: "' + settings[i]["Label"] + '" })'
+                comp = Qt.createQmlObject('import QtQuick 2.0; import "../components"; import "../components/platform"; ButtonPL { onClicked:' + target +' }',column)
+                comp.text = settings[i]["Label"] + "("  + settings[i]["SubLabel"] + ")"
                 comp.width = column.width - 2 * styler.themePaddingLarge;
                 comp.anchors.horizontalCenter = column.horizontalCenter
             }
